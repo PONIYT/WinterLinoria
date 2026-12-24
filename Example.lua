@@ -1,4 +1,4 @@
--- WinterLinoria Showcase Example
+-- WinterLinoria ClickGUI Glass Edition Showcase
 -- Replace `repo` with your own GitHub raw URL when hosting!
 
 local repo = 'https://raw.githubusercontent.com/YOUR_USER/WinterLinoria/main/'
@@ -9,119 +9,76 @@ local SaveManager = loadstring(game:HttpGet(repo .. 'addons/SaveManager.lua'))()
 
 local Window = Library:CreateWindow({
     Title = 'WinterUI',
-    SubTitle = 'FROST EDITION',
-    Center = true,
     AutoShow = true,
-    Size = UDim2.fromOffset(720, 480),
-    MenuFadeTime = 0.22,
+    PanelWidth = 198,
+    PanelHeight = 430,
+    PanelGap = 12,
     Snowflakes = true,
 })
 
 local Tabs = {
-    Main = Window:AddTab('Main'),
-    Visuals = Window:AddTab('Visuals'),
+    Combat = Window:AddTab('Combat'),
+    Movement = Window:AddTab('Movement'),
+    Render = Window:AddTab('Render'),
+    Player = Window:AddTab('Player'),
     ['UI Settings'] = Window:AddTab('UI Settings'),
 }
 
-local LeftGroupBox = Tabs.Main:AddLeftGroupbox('Frost Controls')
+-- 1. Combat Panel
+local CombatGroup = Tabs.Combat:AddLeftGroupbox('Combat')
+CombatGroup:AddToggle('AimBot', { Text = 'AimBot', Default = false })
+CombatGroup:AddToggle('Aura', { Text = 'Aura', Default = false })
+CombatGroup:AddToggle('AutoArmor', { Text = 'AutoArmor', Default = false })
+CombatGroup:AddToggle('AutoCrystal', { Text = 'AutoCrystal', Default = true })
+CombatGroup:AddToggle('AutoSwap', { Text = 'AutoSwap', Default = true })
+CombatGroup:AddToggle('AutoTotem', { Text = 'AutoTotem', Default = false })
+CombatGroup:AddToggle('BackTracks', { Text = 'BackTracks', Default = false })
+CombatGroup:AddToggle('NoFriendDamage', { Text = 'NoFriendDamage', Default = true })
+CombatGroup:AddToggle('NoVelocity', { Text = 'NoVelocity', Default = false })
+CombatGroup:AddSlider('AimFOV', { Text = 'Aim FOV', Default = 120, Min = 10, Max = 360, Rounding = 0, Suffix = '°' })
 
-LeftGroupBox:AddToggle('WinterToggle', {
-    Text = 'Enable Frost Mode',
-    Default = true,
-    Tooltip = 'Toggles the main frosted feature',
-    Callback = function(Value)
-        print('[cb] WinterToggle:', Value)
-    end
-}):AddColorPicker('FrostColor', {
-    Default = Color3.fromRGB(92, 225, 230),
-    Title = 'Frost Accent',
-    Transparency = 0,
-})
+-- 2. Movement Panel
+local MoveGroup = Tabs.Movement:AddLeftGroupbox('Movement')
+MoveGroup:AddToggle('AirStuck', { Text = 'AirStuck', Default = false })
+MoveGroup:AddToggle('AutoSprint', { Text = 'AutoSprint', Default = true })
+MoveGroup:AddToggle('Blink', { Text = 'Blink', Default = false }):AddKeyPicker('BlinkKey', { Default = 'MB2', SyncToggleState = true, Mode = 'Toggle', Text = 'Blink' })
+MoveGroup:AddToggle('BunnyHop', { Text = 'BunnyHop', Default = false })
+MoveGroup:AddToggle('FastFall', { Text = 'FastFall', Default = false })
+MoveGroup:AddToggle('FreeCamera', { Text = 'FreeCamera', Default = false })
+MoveGroup:AddToggle('GuiMove', { Text = 'GuiMove', Default = true })
+MoveGroup:AddToggle('NoSlow', { Text = 'NoSlow', Default = false })
+MoveGroup:AddToggle('NoWeb', { Text = 'NoWeb', Default = true })
+MoveGroup:AddSlider('WalkSpeed', { Text = 'Speed', Default = 24, Min = 16, Max = 80, Rounding = 0 })
 
-LeftGroupBox:AddToggle('RiskyToggle', {
-    Text = 'Blizzard Overdrive',
-    Default = false,
-    Risky = true,
-    Tooltip = 'Marked as risky in frostbite coral',
-}):AddKeyPicker('OverdriveBind', {
-    Default = 'MB2',
-    SyncToggleState = true,
-    Mode = 'Toggle',
-    Text = 'Blizzard Overdrive',
-})
+-- 3. Render Panel
+local RenderGroup = Tabs.Render:AddLeftGroupbox('Render')
+RenderGroup:AddToggle('Ambience', { Text = 'Ambience', Default = true }):AddColorPicker('AmbienceColor', { Default = Color3.fromRGB(110, 220, 255), Title = 'Ambience Color' })
+RenderGroup:AddToggle('ArmorDurability', { Text = 'ArmorDurability', Default = false })
+RenderGroup:AddToggle('Arrows', { Text = 'Arrows', Default = true })
+RenderGroup:AddToggle('Beautifully', { Text = 'Beautifully', Default = true })
+RenderGroup:AddToggle('BlockESP', { Text = 'BlockESP', Default = false })
+RenderGroup:AddToggle('Brightness', { Text = 'Brightness', Default = false })
+RenderGroup:AddToggle('CameraTweaks', { Text = 'CameraTweaks', Default = true })
+RenderGroup:AddToggle('ChinaHat', { Text = 'ChinaHat', Default = false })
+RenderGroup:AddDropdown('Atmosphere', { Values = { 'Winter Frost', 'Aurora', 'Arctic Night', 'Snowstorm' }, Default = 1, Text = 'Atmosphere' })
 
-LeftGroupBox:AddButton({
-    Text = 'Freeze',
+-- 4. Player Panel
+local PlayerGroup = Tabs.Player:AddLeftGroupbox('Player')
+PlayerGroup:AddToggle('AntiAFK', { Text = 'AntiAFK', Default = false })
+PlayerGroup:AddToggle('AutoAccept', { Text = 'AutoAccept', Default = false })
+PlayerGroup:AddToggle('AutoEat', { Text = 'AutoEat', Default = false })
+PlayerGroup:AddToggle('AutoMine', { Text = 'AutoMine', Default = false })
+PlayerGroup:AddToggle('AutoSell', { Text = 'AutoSell', Default = false })
+PlayerGroup:AddToggle('AutoTool', { Text = 'AutoTool', Default = false })
+PlayerGroup:AddToggle('ChestStealer', { Text = 'ChestStealer', Default = false })
+PlayerGroup:AddButton({
+    Text = 'Test Notification',
     Func = function()
-        Library:Notify('Frost pulse triggered!', 3)
-    end,
-    Tooltip = 'Triggers a frost notification'
-}):AddButton({
-    Text = 'Reset',
-    Func = function()
-        Library:Notify('Settings reset!', 2)
-    end,
-    DoubleClick = true,
-    Tooltip = 'Double-click to confirm reset'
-})
-
-LeftGroupBox:AddDivider()
-
-LeftGroupBox:AddSlider('SnowIntensity', {
-    Text = 'Snowfall Intensity',
-    Default = 65,
-    Min = 0,
-    Max = 100,
-    Rounding = 0,
-    Suffix = '%',
-    Callback = function(Value)
-        print('[cb] SnowIntensity:', Value)
+        Library:Notify('WinterUI glass toast!', 3)
     end
 })
 
-LeftGroupBox:AddInput('CustomTag', {
-    Default = 'Frost',
-    Text = 'Watermark Tag',
-    Placeholder = 'Enter custom tag...',
-    Callback = function(Value)
-        print('[cb] CustomTag:', Value)
-    end
-})
-
-local RightGroupBox = Tabs.Main:AddRightGroupbox('Selections')
-
-RightGroupBox:AddDropdown('FrostPreset', {
-    Values = { 'Glacier', 'Aurora', 'Arctic Night', 'Snowstorm' },
-    Default = 1,
-    Multi = false,
-    Text = 'Atmosphere Preset',
-    Tooltip = 'Pick a winter preset',
-})
-
-RightGroupBox:AddDropdown('MultiEffects', {
-    Values = { 'Snowflakes', 'Ice Glow', 'Aurora Bar', 'Frost Mist' },
-    Default = { 'Snowflakes', 'Aurora Bar' },
-    Multi = true,
-    Text = 'Active Effects',
-})
-
-RightGroupBox:AddDropdown('PlayerTarget', {
-    SpecialType = 'Player',
-    Text = 'Target Player',
-})
-
-RightGroupBox:AddToggle('ShowExtras', { Text = 'Show Extra Sliders', Default = false })
-local Depbox = RightGroupBox:AddDependencyBox()
-Depbox:AddSlider('BlurAmount', { Text = 'Frost Blur', Default = 12, Min = 0, Max = 30, Rounding = 1 })
-Depbox:SetupDependencies({ { Toggles.ShowExtras, true } })
-
-local TabBox = Tabs.Visuals:AddLeftTabbox()
-local Tab1 = TabBox:AddTab('ESP')
-Tab1:AddToggle('EspEnabled', { Text = 'Enable ESP', Default = true })
-local Tab2 = TabBox:AddTab('Chams')
-Tab2:AddToggle('ChamsEnabled', { Text = 'Ice Chams', Default = false })
-
--- Watermark
+-- Top-Center Watermark
 Library:SetWatermarkVisibility(true)
 local FrameTimer = tick()
 local FrameCounter = 0
@@ -135,30 +92,34 @@ local WatermarkConnection = game:GetService('RunService').RenderStepped:Connect(
         FrameCounter = 0
     end
 
-    Library:SetWatermark(('WinterLinoria | %s fps | %s ms'):format(
+    local ping = 0
+    pcall(function()
+        ping = math.floor(game:GetService('Stats').Network.ServerStatsItem['Data Ping']:GetValue())
+    end)
+
+    Library:SetWatermark(('WinterUI  •  %s fps  •  %s  •  %s ms'):format(
         math.floor(FPS),
-        math.floor(game:GetService('Stats').Network.ServerStatsItem['Data Ping']:GetValue())
+        os.date('%H:%M'),
+        ping
     ))
 end)
-
-Library.KeybindFrame.Visible = true
 
 Library:OnUnload(function()
     WatermarkConnection:Disconnect()
     Library.Unloaded = true
 end)
 
--- UI Settings
+-- 5. UI Settings Panel (Menu + ThemeManager + SaveManager)
 local MenuGroup = Tabs['UI Settings']:AddLeftGroupbox('Menu')
 MenuGroup:AddToggle('SnowflakesToggle', {
-    Text = 'Falling Snowflakes',
+    Text = 'Snowflakes',
     Default = true,
     Callback = function(Value)
         Library:SetSnowflakesEnabled(Value)
     end
 })
 MenuGroup:AddButton('Unload', function() Library:Unload() end)
-MenuGroup:AddLabel('Menu bind'):AddKeyPicker('MenuKeybind', { Default = 'End', NoUI = true, Text = 'Menu keybind' })
+MenuGroup:AddLabel('Menu bind'):AddKeyPicker('MenuKeybind', { Default = 'RightShift', NoUI = true, Text = 'Menu keybind' })
 Library.ToggleKeybind = Options.MenuKeybind
 
 ThemeManager:SetLibrary(Library)
@@ -169,6 +130,6 @@ SaveManager:SetIgnoreIndexes({ 'MenuKeybind', 'SnowflakesToggle' })
 ThemeManager:SetFolder('WinterLinoria')
 SaveManager:SetFolder('WinterLinoria/default-game')
 
-SaveManager:BuildConfigSection(Tabs['UI Settings'])
 ThemeManager:ApplyToTab(Tabs['UI Settings'])
+SaveManager:BuildConfigSection(Tabs['UI Settings'])
 SaveManager:LoadAutoloadConfig()
