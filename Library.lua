@@ -12,6 +12,7 @@ local Teams = game:GetService('Teams');
 local Players = game:GetService('Players');
 local RunService = game:GetService('RunService');
 local TweenService = game:GetService('TweenService');
+local Lighting = game:GetService('Lighting');
 local RenderStepped = RunService.RenderStepped;
 local LocalPlayer = Players.LocalPlayer;
 local Mouse = LocalPlayer:GetMouse();
@@ -44,6 +45,8 @@ local Library = {
 
     HudRegistry = {};
     SearchItems = {};
+    SheenGradients = {};
+    ArrayListItems = {};
 
     -- Winter Frost Dark Glass Palette
     FontColor = Color3.fromRGB(238, 245, 255);
@@ -60,6 +63,9 @@ local Library = {
     TitleFont = Enum.Font.GothamBold;
 
     SnowflakesEnabled = true;
+    BlurEnabled = true;
+    SheenEnabled = true;
+    ArrayListEnabled = false;
 
     OpenedFrames = {};
     DependencyBoxes = {};
@@ -67,6 +73,14 @@ local Library = {
     Signals = {};
     ScreenGui = ScreenGui;
 };
+
+local BlurEffect = Instance.new('BlurEffect');
+BlurEffect.Name = 'WinterLinoriaBlur';
+BlurEffect.Size = 0;
+BlurEffect.Enabled = false;
+pcall(function()
+    BlurEffect.Parent = Lighting;
+end);
 
 local RainbowStep = 0;
 local Hue = 0;
@@ -224,33 +238,64 @@ function Library:AddGlassGradient(Parent, Rotation, IsHud)
     return Grad;
 end;
 
-function Library:AddGlassSheen(Parent)
-    -- Subtle diagonal frosted glass reflection like modern ClickGUIs
+function Library:AddGlassSheen(Parent, Radius, PhaseOffset)
+    -- Crisp diagonal frosted-glass reflection beam + subtle top rim highlight
     local Sheen = Library:Create('Frame', {
-        BackgroundColor3 = Color3.fromRGB(220, 238, 255);
+        Name = 'GlassSheen';
+        BackgroundColor3 = Color3.fromRGB(235, 246, 255);
         BackgroundTransparency = 0;
         BorderSizePixel = 0;
         Size = UDim2.new(1, 0, 1, 0);
         ZIndex = (Parent.ZIndex or 2) + 1;
         Parent = Parent;
     });
-    Library:AddCorner(Sheen, 14);
+    Library:AddCorner(Sheen, Radius or 14);
 
-    Library:Create('UIGradient', {
+    local SheenGrad = Library:Create('UIGradient', {
         Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(210, 235, 255)),
-            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 220, 255)),
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 225, 255)),
+            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 255)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(220, 244, 255)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 210, 255)),
         });
         Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.96),
-            NumberSequenceKeypoint.new(0.38, 0.99),
-            NumberSequenceKeypoint.new(0.52, 0.91),
-            NumberSequenceKeypoint.new(0.66, 0.99),
-            NumberSequenceKeypoint.new(1, 0.97),
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.32, 0.99),
+            NumberSequenceKeypoint.new(0.46, 0.82),
+            NumberSequenceKeypoint.new(0.50, 0.72),
+            NumberSequenceKeypoint.new(0.54, 0.84),
+            NumberSequenceKeypoint.new(0.68, 0.99),
+            NumberSequenceKeypoint.new(1, 1),
         });
-        Rotation = 128;
+        Rotation = 124;
+        Offset = Vector2.new(0, 0);
         Parent = Sheen;
+    });
+
+    -- Soft top glass edge bevel highlight
+    local TopRim = Library:Create('Frame', {
+        BackgroundColor3 = Color3.fromRGB(235, 248, 255);
+        BackgroundTransparency = 0;
+        BorderSizePixel = 0;
+        Position = UDim2.new(0, 10, 0, 0);
+        Size = UDim2.new(1, -20, 0, 1);
+        ZIndex = (Parent.ZIndex or 2) + 2;
+        Parent = Parent;
+    });
+    Library:Create('UIGradient', {
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.35, 0.55),
+            NumberSequenceKeypoint.new(0.65, 0.55),
+            NumberSequenceKeypoint.new(1, 1),
+        });
+        Parent = TopRim;
+    });
+
+    table.insert(Library.SheenGradients, {
+        Frame = Sheen;
+        Gradient = SheenGrad;
+        Phase = PhaseOffset or (#Library.SheenGradients * 0.7);
     });
 
     return Sheen;
@@ -524,9 +569,13 @@ end;
 function Library:ApplySearchFilter(Query)
     local q = string.lower((Query or ''):gsub('^%s*(.-)%s*$', '%1'));
     local TouchedGroupboxes = {};
+    local MatchCount = 0;
 
     for _, Item in next, Library.SearchItems do
         local Match = (q == '') or (string.find(Item.Text, q, 1, true) ~= nil);
+        if Match and q ~= '' then
+            MatchCount = MatchCount + 1;
+        end;
         for _, Inst in next, Item.Instances do
             if Inst and Inst.Parent then
                 Inst.Visible = Match;
@@ -542,6 +591,8 @@ function Library:ApplySearchFilter(Query)
             Groupbox:Resize();
         end;
     end;
+
+    return MatchCount;
 end;
 
 function Library:GiveSignal(Signal)
@@ -555,10 +606,111 @@ function Library:SetSnowflakesEnabled(State)
     end;
 end;
 
+function Library:SetBlurEnabled(State)
+    Library.BlurEnabled = not not State;
+    if not Library.BlurEnabled then
+        TweenService:Create(BlurEffect, TweenInfo.new(0.2), { Size = 0 }):Play();
+        task.delay(0.21, function()
+            if not Library.BlurEnabled and BlurEffect then
+                BlurEffect.Enabled = false;
+            end;
+        end);
+    elseif Library.IsOpen then
+        BlurEffect.Enabled = true;
+        TweenService:Create(BlurEffect, TweenInfo.new(0.25), { Size = 14 }):Play();
+    end;
+end;
+
+function Library:SetSheenEnabled(State)
+    Library.SheenEnabled = not not State;
+    for _, Entry in next, Library.SheenGradients do
+        if Entry.Frame and Entry.Frame.Parent then
+            Entry.Frame.Visible = Library.SheenEnabled;
+        end;
+    end;
+end;
+
+function Library:SetArrayListVisibility(State)
+    Library.ArrayListEnabled = not not State;
+    if Library.ArrayListFrame then
+        Library.ArrayListFrame.Visible = Library.ArrayListEnabled;
+        if Library.ArrayListEnabled then
+            Library:UpdateArrayList();
+        end;
+    end;
+end;
+
+function Library:UpdateArrayList()
+    if not Library.ArrayListFrame then return end;
+
+    for _, Child in next, Library.ArrayListFrame:GetChildren() do
+        if Child:IsA('Frame') then
+            Child:Destroy();
+        end;
+    end;
+
+    local ActiveList = {};
+    for _, Toggle in next, Toggles do
+        if Toggle.Value and Toggle.DisplayName and not Toggle.NoArrayList then
+            local Width = select(1, Library:GetTextBounds(Toggle.DisplayName, Library.TitleFont, 12));
+            table.insert(ActiveList, { Name = Toggle.DisplayName; Width = Width });
+        end;
+    end;
+
+    table.sort(ActiveList, function(a, b)
+        if a.Width == b.Width then
+            return a.Name < b.Name;
+        end;
+        return a.Width > b.Width;
+    end);
+
+    for i, Entry in next, ActiveList do
+        local Pill = Library:Create('Frame', {
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BackgroundTransparency = 0.16;
+            BorderSizePixel = 0;
+            LayoutOrder = i;
+            Size = UDim2.fromOffset(Entry.Width + 22, 22);
+            ZIndex = 100;
+            Parent = Library.ArrayListFrame;
+        });
+        Library:AddCorner(Pill, 6);
+        Library:AddGlassGradient(Pill, 135, true);
+        Library:AddStroke(Pill, 'OutlineColor', 1, 0.5, true);
+
+        local AccentBar = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(1, 0.5);
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BorderSizePixel = 0;
+            Position = UDim2.new(1, -3, 0.5, 0);
+            Size = UDim2.new(0, 3, 0, 13);
+            ZIndex = 102;
+            Parent = Pill;
+        });
+        Library:AddCorner(AccentBar, 2);
+        Library:AddAccentGradient(AccentBar, 90, true);
+
+        Library:CreateLabel({
+            Position = UDim2.new(0, 8, 0, 0);
+            Size = UDim2.new(1, -16, 1, 0);
+            Font = Library.TitleFont;
+            TextSize = 12;
+            Text = Entry.Name;
+            TextXAlignment = Enum.TextXAlignment.Left;
+            ZIndex = 102;
+            Parent = Pill;
+        }, true);
+    end;
+end;
+
 function Library:Unload()
     for Idx = #Library.Signals, 1, -1 do
         local Connection = table.remove(Library.Signals, Idx);
         Connection:Disconnect();
+    end;
+
+    if BlurEffect then
+        pcall(function() BlurEffect:Destroy() end);
     end;
 
     if Library.OnUnload then
@@ -2021,6 +2173,8 @@ do
         local Toggle = {
             Value = Info.Default or false;
             Type = 'Toggle';
+            DisplayName = Info.Text;
+            NoArrayList = Info.NoArrayList or false;
 
             Callback = Info.Callback or function(Value) end;
             Addons = {};
@@ -2139,8 +2293,9 @@ do
 
         Row.MouseEnter:Connect(function()
             IsHovered = true;
+            TweenService:Create(ToggleLabel, ToggleTween, { Position = UDim2.new(0, 11, 0, 0) }):Play();
             if not Toggle.Value then
-                TweenService:Create(Row, ToggleTween, { BackgroundTransparency = 0.94 }):Play();
+                TweenService:Create(Row, ToggleTween, { BackgroundTransparency = 0.93 }):Play();
                 if not Toggle.Risky then
                     TweenService:Create(ToggleLabel, ToggleTween, { TextColor3 = Library.FontColor }):Play();
                 end;
@@ -2149,6 +2304,7 @@ do
 
         Row.MouseLeave:Connect(function()
             IsHovered = false;
+            TweenService:Create(ToggleLabel, ToggleTween, { Position = UDim2.new(0, 8, 0, 0) }):Play();
             if not Toggle.Value then
                 TweenService:Create(Row, ToggleTween, { BackgroundTransparency = 1 }):Play();
                 if not Toggle.Risky then
@@ -2186,12 +2342,102 @@ do
             Library:SafeCallback(Toggle.Callback, Toggle.Value);
             Library:SafeCallback(Toggle.Changed, Toggle.Value);
             Library:UpdateDependencyBoxes();
+            if Library.ArrayListEnabled then
+                Library:UpdateArrayList();
+            end;
+        end;
+
+        -- Expandable ClickGUI Sub-Settings Drawer (Right-Click a module row!)
+        local SubDrawerHolder = nil;
+        local SubDrawerOpen = false;
+        local SubIndicator = nil;
+
+        function Toggle:AddSettings()
+            if SubDrawerHolder then
+                return Toggle.SettingsBox;
+            end;
+
+            SubIndicator = Library:CreateLabel({
+                Size = UDim2.fromOffset(10, 14);
+                TextSize = 10;
+                TextColor3 = Library.SubFontColor;
+                Text = 'v';
+                LayoutOrder = 5;
+                ZIndex = 9;
+                Parent = RightHolder;
+            });
+
+            SubDrawerHolder = Library:Create('Frame', {
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255);
+                BackgroundTransparency = 0.95;
+                BorderSizePixel = 0;
+                ClipsDescendants = true;
+                Size = UDim2.new(1, 0, 0, 0);
+                Visible = false;
+                ZIndex = 5;
+                Parent = Container;
+            });
+            Library:AddCorner(SubDrawerHolder, 7);
+            Library:AddStroke(SubDrawerHolder, 'OutlineColor', 1, 0.65);
+
+            local DrawerInner = Library:Create('Frame', {
+                BackgroundTransparency = 1;
+                Position = UDim2.new(0, 6, 0, 5);
+                Size = UDim2.new(1, -12, 1, -10);
+                ZIndex = 5;
+                Parent = SubDrawerHolder;
+            });
+
+            local DrawerLayout = Library:Create('UIListLayout', {
+                FillDirection = Enum.FillDirection.Vertical;
+                SortOrder = Enum.SortOrder.LayoutOrder;
+                Parent = DrawerInner;
+            });
+
+            local SettingsBox = {
+                Container = DrawerInner;
+            };
+
+            function SettingsBox:Resize()
+                if SubDrawerOpen then
+                    SubDrawerHolder.Size = UDim2.new(1, 0, 0, DrawerLayout.AbsoluteContentSize.Y + 10);
+                else
+                    SubDrawerHolder.Size = UDim2.new(1, 0, 0, 0);
+                end;
+                Groupbox:Resize();
+            end;
+
+            DrawerLayout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(function()
+                if SubDrawerOpen then
+                    SettingsBox:Resize();
+                end;
+            end);
+
+            setmetatable(SettingsBox, BaseGroupbox);
+            Toggle.SettingsBox = SettingsBox;
+            return SettingsBox;
         end;
 
         local function OnToggleClick(Input)
-            if Input.UserInputType == Enum.UserInputType.MouseButton1 and not Library:MouseIsOverOpenedFrame() then
+            if Library:MouseIsOverOpenedFrame() then return end;
+
+            if Input.UserInputType == Enum.UserInputType.MouseButton1 then
                 Toggle:SetValue(not Toggle.Value);
                 Library:AttemptSave();
+            elseif Input.UserInputType == Enum.UserInputType.MouseButton2 and SubDrawerHolder then
+                SubDrawerOpen = not SubDrawerOpen;
+                if SubIndicator then
+                    TweenService:Create(SubIndicator, TweenInfo.new(0.18), { Rotation = SubDrawerOpen and 180 or 0 }):Play();
+                end;
+
+                if SubDrawerOpen then
+                    SubDrawerHolder.Visible = true;
+                    Toggle.SettingsBox:Resize();
+                else
+                    SubDrawerHolder.Size = UDim2.new(1, 0, 0, 0);
+                    SubDrawerHolder.Visible = false;
+                    Groupbox:Resize();
+                end;
             end;
         end;
 
@@ -2949,7 +3195,30 @@ do
 
     Library:AddCorner(WatermarkOuter, 12);
     Library:AddGlassGradient(WatermarkOuter, 135, true);
-    Library:AddStroke(WatermarkOuter, 'OutlineColor', 1, 0.45, true);
+    Library:AddGlassSheen(WatermarkOuter, 12, 0);
+    Library:AddStroke(WatermarkOuter, 'OutlineColor', 1, 0.4, true);
+
+    -- Active Modules ArrayList HUD (Top-Right Waterfall)
+    local ArrayListFrame = Library:Create('Frame', {
+        Name = 'ArrayListHUD';
+        AnchorPoint = Vector2.new(1, 0);
+        BackgroundTransparency = 1;
+        Position = UDim2.new(1, -16, 0, 14);
+        Size = UDim2.new(0, 220, 0, 400);
+        Visible = Library.ArrayListEnabled;
+        ZIndex = 100;
+        Parent = ScreenGui;
+    });
+
+    Library:Create('UIListLayout', {
+        Padding = UDim.new(0, 4);
+        FillDirection = Enum.FillDirection.Vertical;
+        HorizontalAlignment = Enum.HorizontalAlignment.Right;
+        SortOrder = Enum.SortOrder.LayoutOrder;
+        Parent = ArrayListFrame;
+    });
+
+    Library.ArrayListFrame = ArrayListFrame;
 
     local WatermarkDot = Library:Create('Frame', {
         AnchorPoint = Vector2.new(0, 0.5);
@@ -3187,20 +3456,34 @@ function Library:CreateWindow(...)
 
     local SnowTime = 0;
     Library:GiveSignal(RenderStepped:Connect(function(Delta)
-        if not RootOverlay.Visible or not Library.SnowflakesEnabled then
+        if not RootOverlay.Visible then
             return;
         end;
 
         SnowTime = SnowTime + Delta;
-        for _, Flake in next, Snowflakes do
-            Flake.Y = Flake.Y + (Flake.Speed * Delta);
-            if Flake.Y > 1.02 then
-                Flake.Y = -0.02;
-                Flake.X = math.random();
-            end;
 
-            local OffsetX = Flake.X + math.sin(SnowTime * 1.1 + Flake.DriftPhase) * Flake.DriftAmp;
-            Flake.Frame.Position = UDim2.fromScale(OffsetX, Flake.Y);
+        -- Animated Falling Snowflakes
+        if Library.SnowflakesEnabled then
+            for _, Flake in next, Snowflakes do
+                Flake.Y = Flake.Y + (Flake.Speed * Delta);
+                if Flake.Y > 1.02 then
+                    Flake.Y = -0.02;
+                    Flake.X = math.random();
+                end;
+
+                local OffsetX = Flake.X + math.sin(SnowTime * 1.1 + Flake.DriftPhase) * Flake.DriftAmp;
+                Flake.Frame.Position = UDim2.fromScale(OffsetX, Flake.Y);
+            end;
+        end;
+
+        -- Subtle Animated Diagonal Glass Sheen Sweep
+        if Library.SheenEnabled then
+            for _, Entry in next, Library.SheenGradients do
+                if Entry.Gradient and Entry.Gradient.Parent then
+                    local Shift = math.sin(SnowTime * 0.45 + Entry.Phase) * 0.38;
+                    Entry.Gradient.Offset = Vector2.new(Shift, Shift * 0.6);
+                end;
+            end;
         end;
     end));
 
@@ -3219,62 +3502,100 @@ function Library:CreateWindow(...)
         Parent = PanelsStage;
     });
 
-    -- Bottom-Center Floating Glass Search Bar (just like the reference screenshot!)
+    -- Bottom-Center Floating Glass Search Bar (with live match badge & clear button!)
     local SearchOuter = Library:Create('Frame', {
         AnchorPoint = Vector2.new(0.5, 0);
         BackgroundColor3 = Color3.new(1, 1, 1);
         BackgroundTransparency = 0.14;
         BorderSizePixel = 0;
+        ClipsDescendants = true;
         Position = UDim2.new(0.5, 0, 0.5, (Config.PanelHeight / 2) + 18);
-        Size = UDim2.fromOffset(220, 32);
+        Size = UDim2.fromOffset(240, 34);
         ZIndex = 10;
         Parent = PanelsStage;
     });
-    Library:AddCorner(SearchOuter, 10);
+    Library:AddCorner(SearchOuter, 11);
     Library:AddGlassGradient(SearchOuter, 135);
-    local SearchStroke = Library:AddStroke(SearchOuter, 'OutlineColor', 1, 0.45);
+    Library:AddGlassSheen(SearchOuter, 11, 2.5);
+    local SearchStroke = Library:AddStroke(SearchOuter, 'OutlineColor', 1, 0.42);
 
-    local SearchIcon = Library:CreateLabel({
-        Position = UDim2.new(0, 11, 0, 0);
+    Library:CreateLabel({
+        Position = UDim2.new(0, 12, 0, 0);
         Size = UDim2.new(0, 16, 1, 0);
         Font = Library.TitleFont;
         TextSize = 12;
         TextColor3 = Library.SubFontColor;
         Text = 'Q';
-        ZIndex = 11;
+        ZIndex = 12;
         Parent = SearchOuter;
     });
 
     local SearchBox = Library:Create('TextBox', {
         BackgroundTransparency = 1;
-        Position = UDim2.new(0, 30, 0, 0);
-        Size = UDim2.new(1, -38, 1, 0);
+        Position = UDim2.new(0, 32, 0, 0);
+        Size = UDim2.new(1, -80, 1, 0);
         Font = Library.Font;
         PlaceholderColor3 = Library.SubFontColor;
-        PlaceholderText = 'Search...';
+        PlaceholderText = 'Search modules...';
         Text = '';
         TextColor3 = Library.FontColor;
         TextSize = 12;
         TextXAlignment = Enum.TextXAlignment.Left;
         ClearTextOnFocus = false;
-        ZIndex = 11;
+        ZIndex = 12;
         Parent = SearchOuter;
     });
     Library:AddToRegistry(SearchBox, { TextColor3 = 'FontColor' });
 
+    local SearchCountLabel = Library:CreateLabel({
+        Position = UDim2.new(1, -50, 0, 0);
+        Size = UDim2.new(0, 26, 1, 0);
+        Font = Library.TitleFont;
+        TextSize = 11;
+        TextColor3 = Library.AccentColor;
+        Text = '';
+        TextXAlignment = Enum.TextXAlignment.Right;
+        Visible = false;
+        ZIndex = 12;
+        Parent = SearchOuter;
+    });
+    Library.RegistryMap[SearchCountLabel].Properties.TextColor3 = 'AccentColor';
+
+    local ClearBtn = Library:CreateLabel({
+        Position = UDim2.new(1, -22, 0, 0);
+        Size = UDim2.new(0, 16, 1, 0);
+        Font = Library.TitleFont;
+        TextSize = 13;
+        TextColor3 = Library.SubFontColor;
+        Text = 'x';
+        Visible = false;
+        ZIndex = 12;
+        Parent = SearchOuter;
+    });
+
+    ClearBtn.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+            SearchBox.Text = '';
+        end;
+    end);
+
     SearchBox.Focused:Connect(function()
-        TweenService:Create(SearchStroke, TweenInfo.new(0.16), { Color = Library.AccentColor, Transparency = 0.15 }):Play();
+        TweenService:Create(SearchStroke, TweenInfo.new(0.16), { Color = Library.AccentColor, Transparency = 0.1 }):Play();
     end);
 
     SearchBox.FocusLost:Connect(function()
-        TweenService:Create(SearchStroke, TweenInfo.new(0.16), { Color = Library.OutlineColor, Transparency = 0.45 }):Play();
+        TweenService:Create(SearchStroke, TweenInfo.new(0.16), { Color = Library.OutlineColor, Transparency = 0.42 }):Play();
     end);
 
     SearchBox:GetPropertyChangedSignal('Text'):Connect(function()
-        Library:ApplySearchFilter(SearchBox.Text);
+        local Matches = Library:ApplySearchFilter(SearchBox.Text);
+        local HasQuery = SearchBox.Text ~= '';
+        ClearBtn.Visible = HasQuery;
+        SearchCountLabel.Visible = HasQuery;
+        SearchCountLabel.Text = tostring(Matches);
     end);
 
-    local function LayoutPanels()
+    local function LayoutPanels(Animated)
         local Count = #Window.PanelList;
         if Count == 0 then return end;
 
@@ -3284,9 +3605,27 @@ function Library:CreateWindow(...)
         for i, PanelData in next, Window.PanelList do
             if not PanelData.Dragged then
                 local XOffset = StartX + (i - 1) * (Config.PanelWidth + Config.PanelGap);
-                PanelData.Frame.Position = UDim2.new(0.5, XOffset, 0.5, -Config.PanelHeight / 2);
+                local TargetPos = UDim2.new(0.5, XOffset, 0.5, -Config.PanelHeight / 2);
+                if Animated then
+                    TweenService:Create(PanelData.Frame, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = TargetPos }):Play();
+                else
+                    PanelData.Frame.Position = TargetPos;
+                end;
             end;
         end;
+    end;
+
+    function Library:ResetPanels()
+        for _, PanelData in next, Window.PanelList do
+            PanelData.Dragged = false;
+            if PanelData.Collapsed then
+                PanelData.Collapsed = false;
+                TweenService:Create(PanelData.Frame, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                    Size = UDim2.fromOffset(Config.PanelWidth, Config.PanelHeight);
+                }):Play();
+            end;
+        end;
+        LayoutPanels(true);
     end;
 
     function Window:SetWindowTitle(Title)
@@ -3324,12 +3663,18 @@ function Library:CreateWindow(...)
 
         Library:AddCorner(Panel, 14);
         Library:AddGlassGradient(Panel, 145);
-        Library:AddGlassSheen(Panel);
-        Library:AddStroke(Panel, 'OutlineColor', 1, 0.45);
+        Library:AddGlassSheen(Panel, 14, #Window.PanelList * 0.85);
+        local PanelStroke = Library:AddStroke(Panel, 'OutlineColor', 1, 0.42);
+
+        Library:OnHighlight(Panel, PanelStroke,
+            { Color = 'AccentColor', Transparency = 0.2 },
+            { Color = 'OutlineColor', Transparency = 0.42 }
+        );
 
         local PanelData = {
             Frame = Panel;
             Dragged = false;
+            Collapsed = false;
         };
         table.insert(Window.PanelList, PanelData);
         LayoutPanels();
@@ -3338,13 +3683,23 @@ function Library:CreateWindow(...)
             PanelData.Dragged = true;
         end);
 
-        -- Panel Header
+        -- Panel Header (Right-click to smoothly roll up / unroll!)
         local Header = Library:Create('Frame', {
             BackgroundTransparency = 1;
             Size = UDim2.new(1, 0, 0, 40);
             ZIndex = 6;
             Parent = Panel;
         });
+
+        Header.InputBegan:Connect(function(Input)
+            if Input.UserInputType == Enum.UserInputType.MouseButton2 then
+                PanelData.Collapsed = not PanelData.Collapsed;
+                local TargetHeight = PanelData.Collapsed and 40 or Config.PanelHeight;
+                TweenService:Create(Panel, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                    Size = UDim2.fromOffset(Config.PanelWidth, TargetHeight);
+                }):Play();
+            end;
+        end);
 
         Library:CreateLabel({
             Position = UDim2.new(0, 14, 0, 0);
@@ -3698,6 +4053,7 @@ function Library:CreateWindow(...)
 
         Fading = true;
         Toggled = (not Toggled);
+        Library.IsOpen = Toggled;
         ModalElement.Modal = Toggled;
 
         if Toggled then
@@ -3705,14 +4061,26 @@ function Library:CreateWindow(...)
             StageScale.Scale = 0.94;
             Backdrop.BackgroundTransparency = 1;
 
+            if Library.BlurEnabled then
+                BlurEffect.Enabled = true;
+                TweenService:Create(BlurEffect, TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = 14 }):Play();
+            end;
+
             TweenService:Create(StageScale, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1 }):Play();
             TweenService:Create(Backdrop, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.62 }):Play();
             task.wait(0.24);
         else
+            if Library.BlurEnabled then
+                TweenService:Create(BlurEffect, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = 0 }):Play();
+            end;
+
             TweenService:Create(StageScale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Scale = 0.94 }):Play();
             TweenService:Create(Backdrop, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play();
             task.wait(0.18);
             RootOverlay.Visible = false;
+            if BlurEffect then
+                BlurEffect.Enabled = false;
+            end;
         end;
 
         Fading = false;
