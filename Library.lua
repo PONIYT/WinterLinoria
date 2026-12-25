@@ -61,6 +61,8 @@ local Library = {
     Black = Color3.fromRGB(7, 9, 14);
     Font = Enum.Font.GothamMedium;
     TitleFont = Enum.Font.GothamBold;
+    FontFace = nil;
+    TitleFontFace = nil;
 
     SnowflakesEnabled = true;
     BlurEnabled = true;
@@ -73,6 +75,11 @@ local Library = {
     Signals = {};
     ScreenGui = ScreenGui;
 };
+
+pcall(function()
+    Library.FontFace = Font.new('rbxasset://fonts/families/Montserrat.json', Enum.FontWeight.Medium, Enum.FontStyle.Normal);
+    Library.TitleFontFace = Font.new('rbxasset://fonts/families/Montserrat.json', Enum.FontWeight.Bold, Enum.FontStyle.Normal);
+end);
 
 local BlurEffect = Instance.new('BlurEffect');
 BlurEffect.Name = 'WinterLinoriaBlur';
@@ -326,6 +333,17 @@ function Library:ApplyTextStroke(Inst)
     Inst.TextStrokeTransparency = 1;
 end;
 
+function Library:ApplyFont(Inst, IsBold)
+    local Face = IsBold and Library.TitleFontFace or Library.FontFace;
+    if Face then
+        pcall(function()
+            Inst.FontFace = Face;
+        end);
+    else
+        Inst.Font = IsBold and Library.TitleFont or Library.Font;
+    end;
+end;
+
 function Library:CreateLabel(Properties, IsHud)
     local _Instance = Library:Create('TextLabel', {
         BackgroundTransparency = 1;
@@ -339,7 +357,11 @@ function Library:CreateLabel(Properties, IsHud)
         TextColor3 = 'FontColor';
     }, IsHud);
 
-    return Library:Create(_Instance, Properties);
+    local Result = Library:Create(_Instance, Properties);
+    local IsBold = (Properties and Properties.Font == Library.TitleFont);
+    Library:ApplyFont(Result, IsBold);
+
+    return Result;
 end;
 
 function Library:MakeDraggable(Instance, Cutoff, OnDragStart)
@@ -2410,7 +2432,7 @@ do
                 Position = Active and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
             });
 
-            ToggleLabel.Font = Active and Library.TitleFont or Library.Font;
+            Library:ApplyFont(ToggleLabel, Active);
             Library:Tween(ToggleLabel, TWEEN_SMOOTH, {
                 Position = UDim2.new(0, (Active or IsHovered) and 11 or 9, 0, 0);
                 TextColor3 = (not Toggle.Risky) and (Active and Library.FontColor or (IsHovered and Library.FontColor or Library.SubFontColor)) or Library.RiskColor;
@@ -3731,6 +3753,7 @@ function Library:CreateWindow(...)
         Parent = SearchOuter;
     });
     Library:AddToRegistry(SearchBox, { TextColor3 = 'FontColor' });
+    Library:ApplyFont(SearchBox, false);
 
     local SearchCountLabel = Library:CreateLabel({
         Position = UDim2.new(1, -50, 0, 0);
@@ -4393,7 +4416,199 @@ function Library:CreateWindow(...)
         end;
     end));
 
-    if Config.AutoShow then task.spawn(Library.Toggle) end;
+    function Library:PlayIntro(Title, SubTitle, OnComplete)
+        local IntroRoot = Library:Create('Frame', {
+            Name = 'WinterIntro';
+            BackgroundTransparency = 1;
+            Size = UDim2.fromScale(1, 1);
+            ZIndex = 250;
+            Parent = ScreenGui;
+        });
+
+        local IntroBackdrop = Library:Create('Frame', {
+            BackgroundColor3 = Color3.fromRGB(6, 10, 18);
+            BackgroundTransparency = 1;
+            BorderSizePixel = 0;
+            Size = UDim2.fromScale(1, 1);
+            ZIndex = 250;
+            Parent = IntroRoot;
+        });
+
+        local Card = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(0.5, 0.5);
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BackgroundTransparency = 0.06;
+            BorderSizePixel = 0;
+            ClipsDescendants = true;
+            Position = UDim2.fromScale(0.5, 0.5);
+            Size = UDim2.fromOffset(310, 106);
+            ZIndex = 252;
+            Parent = IntroRoot;
+        });
+        Library:AddCorner(Card, 16);
+        Library:AddGlassGradient(Card, 138);
+        Library:AddStroke(Card, 'AccentColor', 1.2, 0.35);
+
+        -- Animated diagonal sheen across the loading card
+        local IntroSheen = Library:Create('Frame', {
+            BackgroundColor3 = Color3.fromRGB(235, 246, 255);
+            BackgroundTransparency = 0;
+            BorderSizePixel = 0;
+            Size = UDim2.fromScale(1, 1);
+            ZIndex = 253;
+            Parent = Card;
+        });
+        Library:AddCorner(IntroSheen, 16);
+        local IntroSheenGrad = Library:Create('UIGradient', {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.35, 0.98),
+                NumberSequenceKeypoint.new(0.5, 0.72),
+                NumberSequenceKeypoint.new(0.65, 0.98),
+                NumberSequenceKeypoint.new(1, 1),
+            });
+            Rotation = 124;
+            Offset = Vector2.new(-0.9, -0.5);
+            Parent = IntroSheen;
+        });
+
+        local CardScale = Library:Create('UIScale', {
+            Scale = 0.84;
+            Parent = Card;
+        });
+
+        -- Rotating frost diamond emblem
+        local EmblemOuter = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(0.5, 0.5);
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BorderSizePixel = 0;
+            Position = UDim2.new(0, 34, 0, 38);
+            Rotation = 45;
+            Size = UDim2.fromOffset(26, 26);
+            ZIndex = 255;
+            Parent = Card;
+        });
+        Library:AddCorner(EmblemOuter, 6);
+        Library:AddAccentGradient(EmblemOuter, 45);
+
+        local EmblemInner = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(0.5, 0.5);
+            BackgroundColor3 = Library.BackgroundColor;
+            BorderSizePixel = 0;
+            Position = UDim2.fromScale(0.5, 0.5);
+            Size = UDim2.fromOffset(12, 12);
+            ZIndex = 256;
+            Parent = EmblemOuter;
+        });
+        Library:AddCorner(EmblemInner, 3);
+
+        Library:CreateLabel({
+            Position = UDim2.new(0, 62, 0, 17);
+            Size = UDim2.new(1, -120, 0, 22);
+            Font = Library.TitleFont;
+            TextSize = 17;
+            Text = Title or Config.Title or 'WinterUI';
+            TextXAlignment = Enum.TextXAlignment.Left;
+            ZIndex = 255;
+            Parent = Card;
+        });
+
+        local StatusLabel = Library:CreateLabel({
+            Position = UDim2.new(0, 62, 0, 40);
+            Size = UDim2.new(1, -120, 0, 16);
+            TextSize = 11;
+            TextColor3 = Library.SubFontColor;
+            Text = SubTitle or 'Initializing frost engine...';
+            TextXAlignment = Enum.TextXAlignment.Left;
+            ZIndex = 255;
+            Parent = Card;
+        });
+
+        local PercentLabel = Library:CreateLabel({
+            Position = UDim2.new(1, -60, 0, 22);
+            Size = UDim2.new(0, 44, 0, 20);
+            Font = Library.TitleFont;
+            TextSize = 13;
+            TextColor3 = Library.AccentColor;
+            Text = '0%';
+            TextXAlignment = Enum.TextXAlignment.Right;
+            ZIndex = 255;
+            Parent = Card;
+        });
+
+        -- Sleek progress bar track
+        local Track = Library:Create('Frame', {
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255);
+            BackgroundTransparency = 0.88;
+            BorderSizePixel = 0;
+            Position = UDim2.new(0, 18, 1, -22);
+            Size = UDim2.new(1, -36, 0, 5);
+            ZIndex = 255;
+            Parent = Card;
+        });
+        Library:AddCorner(Track, 3);
+
+        local Fill = Library:Create('Frame', {
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BorderSizePixel = 0;
+            Size = UDim2.new(0, 0, 1, 0);
+            ZIndex = 256;
+            Parent = Track;
+        });
+        Library:AddCorner(Fill, 3);
+        Library:AddAccentGradient(Fill, 0);
+
+        -- Animate Intro Sequence
+        if Library.BlurEnabled then
+            BlurEffect.Enabled = true;
+            Library:Tween(BlurEffect, TWEEN_EXPO, { Size = 16 });
+        end;
+
+        Library:Tween(IntroBackdrop, TWEEN_SMOOTH, { BackgroundTransparency = 0.55 });
+        Library:Tween(CardScale, TWEEN_SPRING, { Scale = 1 });
+        TweenService:Create(IntroSheenGrad, TweenInfo.new(1.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+            Offset = Vector2.new(0.9, 0.5);
+        }):Play();
+        TweenService:Create(EmblemOuter, TweenInfo.new(1.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Rotation = 225;
+        }):Play();
+
+        local Steps = {
+            { Pct = 0.34, Text = 'Loading frost shaders...', Wait = 0.34 },
+            { Pct = 0.72, Text = 'Mounting modules...', Wait = 0.36 },
+            { Pct = 1.00, Text = 'Ready!', Wait = 0.32 },
+        };
+
+        for _, Step in ipairs(Steps) do
+            StatusLabel.Text = Step.Text;
+            Library:Tween(Fill, TWEEN_EXPO, { Size = UDim2.new(Step.Pct, 0, 1, 0) });
+            PercentLabel.Text = tostring(math.floor(Step.Pct * 100)) .. '%';
+            task.wait(Step.Wait);
+        end;
+
+        -- Smooth exit & handoff
+        Library:Tween(CardScale, TWEEN_CLOSE, { Scale = 0.88 });
+        Library:Tween(IntroBackdrop, TWEEN_CLOSE, { BackgroundTransparency = 1 });
+        task.wait(0.20);
+
+        IntroRoot:Destroy();
+
+        if OnComplete then
+            OnComplete();
+        end;
+    end;
+
+    if Config.AutoShow then
+        task.spawn(function()
+            if Config.Intro ~= false then
+                Library:PlayIntro(Config.Title, Config.IntroText, function()
+                    Library:Toggle();
+                end);
+            else
+                Library:Toggle();
+            end;
+        end);
+    end;
 
     Window.Holder = RootOverlay;
 
