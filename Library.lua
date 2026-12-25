@@ -301,6 +301,27 @@ function Library:AddGlassSheen(Parent, Radius, PhaseOffset)
     return Sheen;
 end;
 
+local TWEEN_FAST = TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out);
+local TWEEN_SMOOTH = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out);
+local TWEEN_EXPO = TweenInfo.new(0.32, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out);
+local TWEEN_SPRING = TweenInfo.new(0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out);
+local TWEEN_CLOSE = TweenInfo.new(0.18, Enum.EasingStyle.Exponential, Enum.EasingDirection.In);
+local TWEEN_SLIDER = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out);
+
+local ActiveTweens = setmetatable({}, { __mode = 'k' });
+
+function Library:Tween(Inst, Info, Props)
+    if not Inst then return nil end;
+    local Prev = ActiveTweens[Inst];
+    if Prev then
+        Prev:Cancel();
+    end;
+    local Tw = TweenService:Create(Inst, Info or TWEEN_SMOOTH, Props);
+    ActiveTweens[Inst] = Tw;
+    Tw:Play();
+    return Tw;
+end;
+
 function Library:ApplyTextStroke(Inst)
     Inst.TextStrokeTransparency = 1;
 end;
@@ -339,16 +360,34 @@ function Library:MakeDraggable(Instance, Cutoff, OnDragStart)
                 OnDragStart();
             end;
 
-            while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do
-                Instance.Position = UDim2.new(
-                    0,
-                    Mouse.X - ObjPos.X + (Instance.AbsoluteSize.X * Instance.AnchorPoint.X),
-                    0,
-                    Mouse.Y - ObjPos.Y + (Instance.AbsoluteSize.Y * Instance.AnchorPoint.Y)
-                );
-
-                RenderStepped:Wait();
+            local DragScale = Instance:FindFirstChild('_DragScale');
+            if DragScale then
+                Library:Tween(DragScale, TWEEN_SPRING, { Scale = 1.018 });
             end;
+
+            local CurX = Instance.AbsolutePosition.X + (Instance.AbsoluteSize.X * Instance.AnchorPoint.X);
+            local CurY = Instance.AbsolutePosition.Y + (Instance.AbsoluteSize.Y * Instance.AnchorPoint.Y);
+            local TargetX, TargetY = CurX, CurY;
+
+            while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do
+                local dt = RenderStepped:Wait();
+                TargetX = Mouse.X - ObjPos.X + (Instance.AbsoluteSize.X * Instance.AnchorPoint.X);
+                TargetY = Mouse.Y - ObjPos.Y + (Instance.AbsoluteSize.Y * Instance.AnchorPoint.Y);
+
+                local Alpha = 1 - math.exp(-math.min(dt, 0.05) * 26);
+                CurX = CurX + (TargetX - CurX) * Alpha;
+                CurY = CurY + (TargetY - CurY) * Alpha;
+
+                Instance.Position = UDim2.new(0, CurX, 0, CurY);
+            end;
+
+            -- Smooth short inertia settle on release
+            if DragScale then
+                Library:Tween(DragScale, TWEEN_EXPO, { Scale = 1 });
+            end;
+            Library:Tween(Instance, TWEEN_FAST, {
+                Position = UDim2.new(0, TargetX, 0, TargetY);
+            });
         end;
     end);
 end;
@@ -640,20 +679,33 @@ function Library:SetArrayListVisibility(State)
     end;
 end;
 
+local ArrayListPills = {};
+
 function Library:UpdateArrayList()
     if not Library.ArrayListFrame then return end;
 
-    for _, Child in next, Library.ArrayListFrame:GetChildren() do
-        if Child:IsA('Frame') then
-            Child:Destroy();
+    local ActiveList = {};
+    local ActiveSet = {};
+    for Idx, Toggle in next, Toggles do
+        if Toggle.Value and Toggle.DisplayName and not Toggle.NoArrayList then
+            local Width = select(1, Library:GetTextBounds(Toggle.DisplayName, Library.TitleFont, 12));
+            table.insert(ActiveList, { Idx = Idx; Name = Toggle.DisplayName; Width = Width });
+            ActiveSet[Idx] = true;
         end;
     end;
 
-    local ActiveList = {};
-    for _, Toggle in next, Toggles do
-        if Toggle.Value and Toggle.DisplayName and not Toggle.NoArrayList then
-            local Width = select(1, Library:GetTextBounds(Toggle.DisplayName, Library.TitleFont, 12));
-            table.insert(ActiveList, { Name = Toggle.DisplayName; Width = Width });
+    -- Smoothly slide out disabled pills
+    for Idx, Pill in next, ArrayListPills do
+        if not ActiveSet[Idx] then
+            ArrayListPills[Idx] = nil;
+            if Pill and Pill.Parent then
+                Library:Tween(Pill, TWEEN_CLOSE, { Size = UDim2.fromOffset(0, 22) });
+                task.delay(0.19, function()
+                    if Pill and Pill.Parent then
+                        Pill:Destroy();
+                    end;
+                end);
+            end;
         end;
     end;
 
@@ -665,41 +717,51 @@ function Library:UpdateArrayList()
     end);
 
     for i, Entry in next, ActiveList do
-        local Pill = Library:Create('Frame', {
-            BackgroundColor3 = Color3.new(1, 1, 1);
-            BackgroundTransparency = 0.16;
-            BorderSizePixel = 0;
-            LayoutOrder = i;
-            Size = UDim2.fromOffset(Entry.Width + 22, 22);
-            ZIndex = 100;
-            Parent = Library.ArrayListFrame;
-        });
-        Library:AddCorner(Pill, 6);
-        Library:AddGlassGradient(Pill, 135, true);
-        Library:AddStroke(Pill, 'OutlineColor', 1, 0.5, true);
+        local TargetW = Entry.Width + 22;
+        local Existing = ArrayListPills[Entry.Idx];
+        if Existing and Existing.Parent then
+            Existing.LayoutOrder = i;
+        else
+            local Pill = Library:Create('Frame', {
+                BackgroundColor3 = Color3.new(1, 1, 1);
+                BackgroundTransparency = 0.16;
+                BorderSizePixel = 0;
+                ClipsDescendants = true;
+                LayoutOrder = i;
+                Size = UDim2.fromOffset(0, 22);
+                ZIndex = 100;
+                Parent = Library.ArrayListFrame;
+            });
+            Library:AddCorner(Pill, 6);
+            Library:AddGlassGradient(Pill, 135, true);
+            Library:AddStroke(Pill, 'OutlineColor', 1, 0.5, true);
 
-        local AccentBar = Library:Create('Frame', {
-            AnchorPoint = Vector2.new(1, 0.5);
-            BackgroundColor3 = Color3.new(1, 1, 1);
-            BorderSizePixel = 0;
-            Position = UDim2.new(1, -3, 0.5, 0);
-            Size = UDim2.new(0, 3, 0, 13);
-            ZIndex = 102;
-            Parent = Pill;
-        });
-        Library:AddCorner(AccentBar, 2);
-        Library:AddAccentGradient(AccentBar, 90, true);
+            local AccentBar = Library:Create('Frame', {
+                AnchorPoint = Vector2.new(1, 0.5);
+                BackgroundColor3 = Color3.new(1, 1, 1);
+                BorderSizePixel = 0;
+                Position = UDim2.new(1, -3, 0.5, 0);
+                Size = UDim2.new(0, 3, 0, 13);
+                ZIndex = 102;
+                Parent = Pill;
+            });
+            Library:AddCorner(AccentBar, 2);
+            Library:AddAccentGradient(AccentBar, 90, true);
 
-        Library:CreateLabel({
-            Position = UDim2.new(0, 8, 0, 0);
-            Size = UDim2.new(1, -16, 1, 0);
-            Font = Library.TitleFont;
-            TextSize = 12;
-            Text = Entry.Name;
-            TextXAlignment = Enum.TextXAlignment.Left;
-            ZIndex = 102;
-            Parent = Pill;
-        }, true);
+            Library:CreateLabel({
+                Position = UDim2.new(0, 8, 0, 0);
+                Size = UDim2.new(1, -16, 1, 0);
+                Font = Library.TitleFont;
+                TextSize = 12;
+                Text = Entry.Name;
+                TextXAlignment = Enum.TextXAlignment.Left;
+                ZIndex = 102;
+                Parent = Pill;
+            }, true);
+
+            ArrayListPills[Entry.Idx] = Pill;
+            Library:Tween(Pill, TWEEN_EXPO, { Size = UDim2.fromOffset(TargetW, 22) });
+        end;
     end;
 end;
 
@@ -1197,8 +1259,15 @@ do
                 end;
             end;
 
+            local PickerScale = PickerFrameOuter:FindFirstChild('_PopScale') or Library:Create('UIScale', {
+                Name = '_PopScale';
+                Scale = 1;
+                Parent = PickerFrameOuter;
+            });
+            PickerScale.Scale = 0.90;
             PickerFrameOuter.Visible = true;
             Library.OpenedFrames[PickerFrameOuter] = true;
+            Library:Tween(PickerScale, TWEEN_SPRING, { Scale = 1 });
         end;
 
         function ColorPicker:Hide()
@@ -1867,10 +1936,19 @@ do
                 if not ValidateClick(Input) then return end;
                 if BtnObj.Locked then return end;
 
-                TweenService:Create(BtnObj.Inner, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.65 }):Play();
-                task.delay(0.1, function()
+                local BtnScale = BtnObj.Outer:FindFirstChild('_ClickScale') or Library:Create('UIScale', {
+                    Name = '_ClickScale';
+                    Scale = 1;
+                    Parent = BtnObj.Outer;
+                });
+                Library:Tween(BtnScale, TWEEN_FAST, { Scale = 0.95 });
+                Library:Tween(BtnObj.Inner, TWEEN_FAST, { BackgroundTransparency = 0.62 });
+                task.delay(0.11, function()
+                    if BtnScale and BtnScale.Parent then
+                        Library:Tween(BtnScale, TWEEN_SPRING, { Scale = 1 });
+                    end;
                     if BtnObj.Inner and BtnObj.Inner.Parent then
-                        TweenService:Create(BtnObj.Inner, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.84 }):Play();
+                        Library:Tween(BtnObj.Inner, TWEEN_SMOOTH, { BackgroundTransparency = 0.84 });
                     end;
                 end);
 
@@ -2259,32 +2337,38 @@ do
         });
 
         local IsHovered = false;
-        local ToggleTween = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out);
 
         function Toggle:Display()
             local Active = Toggle.Value;
 
-            TweenService:Create(Row, ToggleTween, {
-                BackgroundTransparency = Active and 0.86 or (IsHovered and 0.94 or 1);
-            }):Play();
+            Library:Tween(Row, TWEEN_SMOOTH, {
+                BackgroundTransparency = Active and 0.86 or (IsHovered and 0.93 or 1);
+            });
 
-            TweenService:Create(RowStroke, ToggleTween, {
+            Library:Tween(RowStroke, TWEEN_SMOOTH, {
                 Transparency = Active and 0.65 or 1;
-            }):Play();
+            });
 
-            TweenService:Create(SwitchTrack, ToggleTween, {
+            Library:Tween(SwitchTrack, TWEEN_SMOOTH, {
                 BackgroundTransparency = Active and 0.12 or 1;
-            }):Play();
+            });
 
-            TweenService:Create(SwitchKnob, ToggleTween, {
+            -- Liquid spring switch slide with subtle stretch
+            Library:Tween(SwitchKnob, TWEEN_SPRING, {
                 BackgroundTransparency = Active and 0 or 1;
                 Position = Active and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
-            }):Play();
+                Size = UDim2.fromOffset(14, 10);
+            });
+            task.delay(0.12, function()
+                if SwitchKnob and SwitchKnob.Parent then
+                    Library:Tween(SwitchKnob, TWEEN_FAST, { Size = UDim2.fromOffset(11, 11) });
+                end;
+            end);
 
             ToggleLabel.Font = Active and Library.TitleFont or Library.Font;
             if not Toggle.Risky then
                 local TargetColor = Active and Library.FontColor or (IsHovered and Library.FontColor or Library.SubFontColor);
-                TweenService:Create(ToggleLabel, ToggleTween, { TextColor3 = TargetColor }):Play();
+                Library:Tween(ToggleLabel, TWEEN_SMOOTH, { TextColor3 = TargetColor });
                 if Library.RegistryMap[ToggleLabel] then
                     Library.RegistryMap[ToggleLabel].Properties.TextColor3 = Active and 'FontColor' or 'SubFontColor';
                 end;
@@ -2293,22 +2377,22 @@ do
 
         Row.MouseEnter:Connect(function()
             IsHovered = true;
-            TweenService:Create(ToggleLabel, ToggleTween, { Position = UDim2.new(0, 11, 0, 0) }):Play();
+            Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 11, 0, 0) });
             if not Toggle.Value then
-                TweenService:Create(Row, ToggleTween, { BackgroundTransparency = 0.93 }):Play();
+                Library:Tween(Row, TWEEN_FAST, { BackgroundTransparency = 0.93 });
                 if not Toggle.Risky then
-                    TweenService:Create(ToggleLabel, ToggleTween, { TextColor3 = Library.FontColor }):Play();
+                    Library:Tween(ToggleLabel, TWEEN_FAST, { TextColor3 = Library.FontColor });
                 end;
             end;
         end);
 
         Row.MouseLeave:Connect(function()
             IsHovered = false;
-            TweenService:Create(ToggleLabel, ToggleTween, { Position = UDim2.new(0, 8, 0, 0) }):Play();
+            Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 8, 0, 0) });
             if not Toggle.Value then
-                TweenService:Create(Row, ToggleTween, { BackgroundTransparency = 1 }):Play();
+                Library:Tween(Row, TWEEN_SMOOTH, { BackgroundTransparency = 1 });
                 if not Toggle.Risky then
-                    TweenService:Create(ToggleLabel, ToggleTween, { TextColor3 = Library.SubFontColor }):Play();
+                    Library:Tween(ToggleLabel, TWEEN_SMOOTH, { TextColor3 = Library.SubFontColor });
                 end;
             end;
         end);
@@ -2400,9 +2484,12 @@ do
 
             function SettingsBox:Resize()
                 if SubDrawerOpen then
-                    SubDrawerHolder.Size = UDim2.new(1, 0, 0, DrawerLayout.AbsoluteContentSize.Y + 10);
+                    local TargetH = DrawerLayout.AbsoluteContentSize.Y + 10;
+                    Library:Tween(SubDrawerHolder, TWEEN_EXPO, { Size = UDim2.new(1, 0, 0, TargetH) });
+                    task.delay(0.05, function() Groupbox:Resize() end);
+                    task.delay(0.28, function() Groupbox:Resize() end);
                 else
-                    SubDrawerHolder.Size = UDim2.new(1, 0, 0, 0);
+                    Library:Tween(SubDrawerHolder, TWEEN_CLOSE, { Size = UDim2.new(1, 0, 0, 0) });
                 end;
                 Groupbox:Resize();
             end;
@@ -2427,16 +2514,20 @@ do
             elseif Input.UserInputType == Enum.UserInputType.MouseButton2 and SubDrawerHolder then
                 SubDrawerOpen = not SubDrawerOpen;
                 if SubIndicator then
-                    TweenService:Create(SubIndicator, TweenInfo.new(0.18), { Rotation = SubDrawerOpen and 180 or 0 }):Play();
+                    Library:Tween(SubIndicator, TWEEN_SPRING, { Rotation = SubDrawerOpen and 180 or 0 });
                 end;
 
                 if SubDrawerOpen then
                     SubDrawerHolder.Visible = true;
                     Toggle.SettingsBox:Resize();
                 else
-                    SubDrawerHolder.Size = UDim2.new(1, 0, 0, 0);
-                    SubDrawerHolder.Visible = false;
-                    Groupbox:Resize();
+                    Library:Tween(SubDrawerHolder, TWEEN_CLOSE, { Size = UDim2.new(1, 0, 0, 0) });
+                    task.delay(0.19, function()
+                        if not SubDrawerOpen and SubDrawerHolder and SubDrawerHolder.Parent then
+                            SubDrawerHolder.Visible = false;
+                            Groupbox:Resize();
+                        end;
+                    end);
                 end;
             end;
         end;
@@ -2584,7 +2675,7 @@ do
             end;
 
             local Percent = math.clamp((Slider.Value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1);
-            Fill.Size = UDim2.new(Percent, 0, 1, 0);
+            Library:Tween(Fill, TWEEN_SLIDER, { Size = UDim2.new(Percent, 0, 1, 0) });
         end;
 
         function Slider:OnChanged(Func)
@@ -2771,8 +2862,13 @@ do
             ListOuter.Position = UDim2.fromOffset(DropdownOuter.AbsolutePosition.X, DropdownOuter.AbsolutePosition.Y + DropdownOuter.Size.Y.Offset + 5);
         end;
 
+        local TargetListHeight = MAX_DROPDOWN_ITEMS * 24 + 10;
+
         local function RecalculateListSize(YSize)
-            ListOuter.Size = UDim2.fromOffset(DropdownOuter.AbsoluteSize.X, YSize or (MAX_DROPDOWN_ITEMS * 24 + 10));
+            TargetListHeight = YSize or (MAX_DROPDOWN_ITEMS * 24 + 10);
+            if ListOuter.Visible then
+                ListOuter.Size = UDim2.fromOffset(DropdownOuter.AbsoluteSize.X, TargetListHeight);
+            end;
         end;
 
         RecalculateListPosition();
@@ -2967,15 +3063,24 @@ do
         end;
 
         function Dropdown:OpenDropdown()
+            ListOuter.ClipsDescendants = true;
+            ListOuter.Size = UDim2.fromOffset(DropdownOuter.AbsoluteSize.X, 0);
             ListOuter.Visible = true;
             Library.OpenedFrames[ListOuter] = true;
-            TweenService:Create(DropdownArrow, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = 180 }):Play();
+            Library:Tween(ListOuter, TWEEN_EXPO, { Size = UDim2.fromOffset(DropdownOuter.AbsoluteSize.X, TargetListHeight) });
+            Library:Tween(DropdownArrow, TWEEN_SPRING, { Rotation = 180 });
         end;
 
         function Dropdown:CloseDropdown()
-            ListOuter.Visible = false;
+            if not ListOuter.Visible then return end;
             Library.OpenedFrames[ListOuter] = nil;
-            TweenService:Create(DropdownArrow, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = 0 }):Play();
+            Library:Tween(DropdownArrow, TWEEN_SMOOTH, { Rotation = 0 });
+            Library:Tween(ListOuter, TWEEN_CLOSE, { Size = UDim2.fromOffset(DropdownOuter.AbsoluteSize.X, 0) });
+            task.delay(0.19, function()
+                if not Library.OpenedFrames[ListOuter] and ListOuter and ListOuter.Parent then
+                    ListOuter.Visible = false;
+                end;
+            end);
         end;
 
         function Dropdown:OnChanged(Func)
@@ -3430,15 +3535,20 @@ function Library:CreateWindow(...)
     Library.SnowContainer = SnowContainer;
 
     local Snowflakes = {};
-    for _ = 1, 36 do
-        local Size = math.random(2, 4);
+    local MathSin = math.sin;
+    local MathRandom = math.random;
+    local FromScale = UDim2.fromScale;
+    local Vec2New = Vector2.new;
+
+    for _ = 1, 28 do
+        local Size = MathRandom(2, 4);
         local Flake = Library:Create('Frame', {
             Name = 'Snowflake';
             BackgroundColor3 = Color3.fromRGB(220, 240, 255);
-            BackgroundTransparency = math.random(55, 82) / 100;
+            BackgroundTransparency = MathRandom(55, 82) / 100;
             BorderSizePixel = 0;
             Size = UDim2.fromOffset(Size, Size);
-            Position = UDim2.fromScale(math.random(), math.random());
+            Position = FromScale(MathRandom(), MathRandom());
             ZIndex = 2;
             Parent = SnowContainer;
         });
@@ -3446,15 +3556,16 @@ function Library:CreateWindow(...)
 
         table.insert(Snowflakes, {
             Frame = Flake;
-            X = math.random();
-            Y = math.random();
-            Speed = math.random(14, 34) / 1000;
-            DriftPhase = math.random() * math.pi * 2;
-            DriftAmp = math.random(6, 16) / 1000;
+            X = MathRandom();
+            Y = MathRandom();
+            Speed = MathRandom(14, 34) / 1000;
+            DriftPhase = MathRandom() * math.pi * 2;
+            DriftAmp = MathRandom(6, 16) / 1000;
         });
     end;
 
     local SnowTime = 0;
+    local SheenAccum = 0;
     Library:GiveSignal(RenderStepped:Connect(function(Delta)
         if not RootOverlay.Visible then
             return;
@@ -3462,26 +3573,34 @@ function Library:CreateWindow(...)
 
         SnowTime = SnowTime + Delta;
 
-        -- Animated Falling Snowflakes
+        -- Optimized Falling Snowflakes (cached locals, zero work when hidden)
         if Library.SnowflakesEnabled then
-            for _, Flake in next, Snowflakes do
-                Flake.Y = Flake.Y + (Flake.Speed * Delta);
-                if Flake.Y > 1.02 then
-                    Flake.Y = -0.02;
-                    Flake.X = math.random();
+            local t = SnowTime * 1.1;
+            for i = 1, #Snowflakes do
+                local Flake = Snowflakes[i];
+                local ny = Flake.Y + (Flake.Speed * Delta);
+                if ny > 1.02 then
+                    ny = -0.02;
+                    Flake.X = MathRandom();
                 end;
-
-                local OffsetX = Flake.X + math.sin(SnowTime * 1.1 + Flake.DriftPhase) * Flake.DriftAmp;
-                Flake.Frame.Position = UDim2.fromScale(OffsetX, Flake.Y);
+                Flake.Y = ny;
+                Flake.Frame.Position = FromScale(Flake.X + MathSin(t + Flake.DriftPhase) * Flake.DriftAmp, ny);
             end;
         end;
 
-        -- Subtle Animated Diagonal Glass Sheen Sweep
+        -- Throttled 30Hz Animated Glass Sheen (silky smooth, minimal property writes)
         if Library.SheenEnabled then
-            for _, Entry in next, Library.SheenGradients do
-                if Entry.Gradient and Entry.Gradient.Parent then
-                    local Shift = math.sin(SnowTime * 0.45 + Entry.Phase) * 0.38;
-                    Entry.Gradient.Offset = Vector2.new(Shift, Shift * 0.6);
+            SheenAccum = SheenAccum + Delta;
+            if SheenAccum >= (1 / 30) then
+                SheenAccum = 0;
+                local st = SnowTime * 0.45;
+                for i = 1, #Library.SheenGradients do
+                    local Entry = Library.SheenGradients[i];
+                    local Grad = Entry.Gradient;
+                    if Grad and Grad.Parent then
+                        local Shift = MathSin(st + Entry.Phase) * 0.38;
+                        Grad.Offset = Vec2New(Shift, Shift * 0.6);
+                    end;
                 end;
             end;
         end;
@@ -3665,6 +3784,11 @@ function Library:CreateWindow(...)
         Library:AddGlassGradient(Panel, 145);
         Library:AddGlassSheen(Panel, 14, #Window.PanelList * 0.85);
         local PanelStroke = Library:AddStroke(Panel, 'OutlineColor', 1, 0.42);
+        local PanelScale = Library:Create('UIScale', {
+            Name = '_DragScale';
+            Scale = 1;
+            Parent = Panel;
+        });
 
         Library:OnHighlight(Panel, PanelStroke,
             { Color = 'AccentColor', Transparency = 0.2 },
@@ -3673,6 +3797,7 @@ function Library:CreateWindow(...)
 
         local PanelData = {
             Frame = Panel;
+            Scale = PanelScale;
             Dragged = false;
             Collapsed = false;
         };
@@ -4046,6 +4171,8 @@ function Library:CreateWindow(...)
     local Toggled = false;
     local Fading = false;
 
+    local SearchBasePos = SearchOuter.Position;
+
     function Library:Toggle()
         if Fading then
             return;
@@ -4058,25 +4185,52 @@ function Library:CreateWindow(...)
 
         if Toggled then
             RootOverlay.Visible = true;
-            StageScale.Scale = 0.94;
+            StageScale.Scale = 0.96;
             Backdrop.BackgroundTransparency = 1;
 
             if Library.BlurEnabled then
                 BlurEffect.Enabled = true;
-                TweenService:Create(BlurEffect, TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = 14 }):Play();
+                Library:Tween(BlurEffect, TWEEN_EXPO, { Size = 14 });
             end;
 
-            TweenService:Create(StageScale, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1 }):Play();
-            TweenService:Create(Backdrop, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.62 }):Play();
-            task.wait(0.24);
+            Library:Tween(StageScale, TWEEN_EXPO, { Scale = 1 });
+            Library:Tween(Backdrop, TWEEN_SMOOTH, { BackgroundTransparency = 0.62 });
+
+            -- Staggered waterfall cascade pop-in for every panel!
+            for i, PanelData in next, Window.PanelList do
+                if PanelData.Scale then
+                    PanelData.Scale.Scale = 0.90;
+                    task.delay((i - 1) * 0.032, function()
+                        if Toggled and PanelData.Scale and PanelData.Scale.Parent then
+                            Library:Tween(PanelData.Scale, TWEEN_SPRING, { Scale = 1 });
+                        end;
+                    end);
+                end;
+            end;
+
+            -- Glide search bar up smoothly
+            SearchOuter.Position = UDim2.new(SearchBasePos.X.Scale, SearchBasePos.X.Offset, SearchBasePos.Y.Scale, SearchBasePos.Y.Offset + 18);
+            Library:Tween(SearchOuter, TWEEN_EXPO, { Position = SearchBasePos });
+
+            task.wait(0.28);
         else
             if Library.BlurEnabled then
-                TweenService:Create(BlurEffect, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = 0 }):Play();
+                Library:Tween(BlurEffect, TWEEN_CLOSE, { Size = 0 });
             end;
 
-            TweenService:Create(StageScale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Scale = 0.94 }):Play();
-            TweenService:Create(Backdrop, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play();
-            task.wait(0.18);
+            for _, PanelData in next, Window.PanelList do
+                if PanelData.Scale then
+                    Library:Tween(PanelData.Scale, TWEEN_CLOSE, { Scale = 0.92 });
+                end;
+            end;
+
+            Library:Tween(SearchOuter, TWEEN_CLOSE, {
+                Position = UDim2.new(SearchBasePos.X.Scale, SearchBasePos.X.Offset, SearchBasePos.Y.Scale, SearchBasePos.Y.Offset + 14);
+            });
+            Library:Tween(StageScale, TWEEN_CLOSE, { Scale = 0.94 });
+            Library:Tween(Backdrop, TWEEN_CLOSE, { BackgroundTransparency = 1 });
+
+            task.wait(0.20);
             RootOverlay.Visible = false;
             if BlurEffect then
                 BlurEffect.Enabled = false;
