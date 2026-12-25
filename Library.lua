@@ -24,7 +24,7 @@ ScreenGui.Name = 'WinterLinoria';
 ScreenGui.ResetOnSpawn = false;
 ProtectGui(ScreenGui);
 
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Global;
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
 local ParentSuccess = pcall(function()
     ScreenGui.Parent = (gethui and gethui()) or CoreGui;
 end);
@@ -246,7 +246,7 @@ function Library:AddGlassSheen(Parent, Radius, PhaseOffset)
         BackgroundTransparency = 0;
         BorderSizePixel = 0;
         Size = UDim2.new(1, 0, 1, 0);
-        ZIndex = (Parent.ZIndex or 2) + 1;
+        ZIndex = 1;
         Parent = Parent;
     });
     Library:AddCorner(Sheen, Radius or 14);
@@ -279,7 +279,7 @@ function Library:AddGlassSheen(Parent, Radius, PhaseOffset)
         BorderSizePixel = 0;
         Position = UDim2.new(0, 10, 0, 0);
         Size = UDim2.new(1, -20, 0, 1);
-        ZIndex = (Parent.ZIndex or 2) + 2;
+        ZIndex = 2;
         Parent = Parent;
     });
     Library:Create('UIGradient', {
@@ -1997,12 +1997,12 @@ do
 
             ProcessButtonParams('SubButton', SubButton, ...);
 
-            self.Outer.Size = UDim2.new(0.5, -3, 1, 0);
+            self.Outer.Size = UDim2.new(0.5, -4, 1, 0);
 
             SubButton.Outer, SubButton.Inner, SubButton.Label = CreateBaseButton(SubButton);
 
-            SubButton.Outer.Position = UDim2.new(0.5, 3, 0, 0);
-            SubButton.Outer.Size = UDim2.new(0.5, -3, 1, 0);
+            SubButton.Outer.Position = UDim2.new(0.5, 4, 0, 0);
+            SubButton.Outer.Size = UDim2.new(0.5, -4, 1, 0);
             SubButton.Outer.Parent = RowHolder;
 
             function SubButton:AddTooltip(tooltip)
@@ -2024,7 +2024,7 @@ do
             Button:AddTooltip(Button.Tooltip);
         end;
 
-        local Blank = Groupbox:AddBlank(4);
+        local Blank = Groupbox:AddBlank(6);
         Library:RegisterSearchItem(Button.Text, { RowHolder, Blank }, Groupbox);
         Groupbox:Resize();
 
@@ -2264,13 +2264,13 @@ do
 
         local Row = Library:Create('Frame', {
             BackgroundColor3 = Library.MainColor;
-            BackgroundTransparency = Toggle.Value and 0.92 or 0.72;
+            BackgroundTransparency = Toggle.Value and 0.92 or 0.58;
             BorderSizePixel = 0;
             Size = UDim2.new(1, 0, 0, 27);
             ZIndex = 5;
             Parent = Container;
         });
-        Library:AddCorner(Row, 8);
+        Library:AddCorner(Row, 6);
         Library:AddToRegistry(Row, { BackgroundColor3 = 'MainColor' });
         local RowStroke = Library:AddStroke(Row, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.55 or 0.72);
 
@@ -2282,7 +2282,7 @@ do
             ZIndex = 5;
             Parent = Row;
         });
-        Library:AddCorner(ActiveBg, 8);
+        Library:AddCorner(ActiveBg, 6);
         Library:AddAccentGradient(ActiveBg, 0);
 
         local ToggleLabel = Library:CreateLabel({
@@ -2318,7 +2318,7 @@ do
         -- Always-visible sleek pill switch (frosted dark when OFF, icy gradient when ON)
         local SwitchTrack = Library:Create('Frame', {
             BackgroundColor3 = Library.BackgroundColor;
-            BackgroundTransparency = 0.25;
+            BackgroundTransparency = 0.15;
             BorderSizePixel = 0;
             Size = UDim2.new(0, 28, 0, 15);
             LayoutOrder = 999;
@@ -2327,11 +2327,11 @@ do
         });
         Library:AddCorner(SwitchTrack, 8);
         Library:AddToRegistry(SwitchTrack, { BackgroundColor3 = 'BackgroundColor' });
-        local SwitchStroke = Library:AddStroke(SwitchTrack, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.25 or 0.45);
+        local SwitchStroke = Library:AddStroke(SwitchTrack, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.2 or 0.3);
 
         local SwitchFill = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(1, 1, 1);
-            BackgroundTransparency = Toggle.Value and 0.10 or 1;
+            BackgroundTransparency = Toggle.Value and 0.08 or 1;
             BorderSizePixel = 0;
             Size = UDim2.new(1, 0, 1, 0);
             ZIndex = 8;
@@ -2342,8 +2342,8 @@ do
 
         local SwitchKnob = Library:Create('Frame', {
             AnchorPoint = Vector2.new(0, 0.5);
-            BackgroundColor3 = Toggle.Value and Color3.fromRGB(248, 252, 255) or Color3.fromRGB(165, 182, 205);
-            BackgroundTransparency = Toggle.Value and 0 or 0.15;
+            BackgroundColor3 = Toggle.Value and Color3.fromRGB(248, 252, 255) or Color3.fromRGB(185, 202, 224);
+            BackgroundTransparency = 0;
             BorderSizePixel = 0;
             Position = Toggle.Value and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
             Size = UDim2.fromOffset(11, 11);
@@ -2365,45 +2365,39 @@ do
             local Active = Toggle.Value;
 
             Library:Tween(Row, TWEEN_SMOOTH, {
-                BackgroundTransparency = Active and 0.92 or (IsHovered and 0.58 or 0.72);
+                BackgroundTransparency = Active and 0.92 or (IsHovered and 0.42 or 0.55);
             });
 
             Library:Tween(ActiveBg, TWEEN_SMOOTH, {
-                BackgroundTransparency = Active and 0.85 or 1;
+                BackgroundTransparency = Active and 0.84 or 1;
             });
 
             Library:Tween(RowStroke, TWEEN_SMOOTH, {
                 Color = Active and Library.AccentColor or Library.OutlineColor;
-                Transparency = Active and 0.55 or (IsHovered and 0.52 or 0.72);
+                Transparency = Active and 0.45 or (IsHovered and 0.35 or 0.55);
             });
             if Library.RegistryMap[RowStroke] then
                 Library.RegistryMap[RowStroke].Properties.Color = Active and 'AccentColor' or 'OutlineColor';
             end;
 
             Library:Tween(SwitchFill, TWEEN_SMOOTH, {
-                BackgroundTransparency = Active and 0.10 or 1;
+                BackgroundTransparency = Active and 0.08 or 1;
             });
 
             Library:Tween(SwitchStroke, TWEEN_SMOOTH, {
                 Color = Active and Library.AccentColor or Library.OutlineColor;
-                Transparency = Active and 0.25 or 0.45;
+                Transparency = Active and 0.2 or 0.3;
             });
             if Library.RegistryMap[SwitchStroke] then
                 Library.RegistryMap[SwitchStroke].Properties.Color = Active and 'AccentColor' or 'OutlineColor';
             end;
 
-            -- Liquid spring switch slide with subtle stretch
+            -- Liquid spring switch slide (never cancelled mid-flight!)
             Library:Tween(SwitchKnob, TWEEN_SPRING, {
-                BackgroundColor3 = Active and Color3.fromRGB(248, 252, 255) or Color3.fromRGB(165, 182, 205);
-                BackgroundTransparency = Active and 0 or 0.15;
+                BackgroundColor3 = Active and Color3.fromRGB(248, 252, 255) or Color3.fromRGB(185, 202, 224);
+                BackgroundTransparency = 0;
                 Position = Active and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
-                Size = UDim2.fromOffset(14, 10);
             });
-            task.delay(0.12, function()
-                if SwitchKnob and SwitchKnob.Parent then
-                    Library:Tween(SwitchKnob, TWEEN_FAST, { Size = UDim2.fromOffset(11, 11) });
-                end;
-            end);
 
             ToggleLabel.Font = Active and Library.TitleFont or Library.Font;
             if not Toggle.Risky then
@@ -2419,8 +2413,8 @@ do
             IsHovered = true;
             Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 11, 0, 0) });
             if not Toggle.Value then
-                Library:Tween(Row, TWEEN_FAST, { BackgroundTransparency = 0.58 });
-                Library:Tween(RowStroke, TWEEN_FAST, { Transparency = 0.52 });
+                Library:Tween(Row, TWEEN_FAST, { BackgroundTransparency = 0.42 });
+                Library:Tween(RowStroke, TWEEN_FAST, { Transparency = 0.35 });
                 if not Toggle.Risky then
                     Library:Tween(ToggleLabel, TWEEN_FAST, { TextColor3 = Library.FontColor });
                 end;
@@ -2431,8 +2425,8 @@ do
             IsHovered = false;
             Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 8, 0, 0) });
             if not Toggle.Value then
-                Library:Tween(Row, TWEEN_SMOOTH, { BackgroundTransparency = 0.72 });
-                Library:Tween(RowStroke, TWEEN_SMOOTH, { Transparency = 0.72 });
+                Library:Tween(Row, TWEEN_SMOOTH, { BackgroundTransparency = 0.55 });
+                Library:Tween(RowStroke, TWEEN_SMOOTH, { Transparency = 0.55 });
                 if not Toggle.Risky then
                     Library:Tween(ToggleLabel, TWEEN_SMOOTH, { TextColor3 = Library.SubFontColor });
                 end;
@@ -2547,13 +2541,24 @@ do
             return SettingsBox;
         end;
 
+        local LastToggleTick = 0;
         local function OnToggleClick(Input)
             if Library:MouseIsOverOpenedFrame() then return end;
+            if (tick() - LastToggleTick) < 0.05 then return end;
+
+            -- Ignore clicks that landed on ColorPicker / KeyPicker addons
+            for _, Child in next, RightHolder:GetChildren() do
+                if Child:IsA('Frame') and Child ~= SwitchTrack and Library:IsMouseOverFrame(Child) then
+                    return;
+                end;
+            end;
 
             if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                LastToggleTick = tick();
                 Toggle:SetValue(not Toggle.Value);
                 Library:AttemptSave();
             elseif Input.UserInputType == Enum.UserInputType.MouseButton2 and SubDrawerHolder then
+                LastToggleTick = tick();
                 SubDrawerOpen = not SubDrawerOpen;
                 if SubIndicator then
                     Library:Tween(SubIndicator, TWEEN_SPRING, { Rotation = SubDrawerOpen and 180 or 0 });
@@ -2574,8 +2579,7 @@ do
             end;
         end;
 
-        ClickRegion.InputBegan:Connect(OnToggleClick);
-        SwitchTrack.InputBegan:Connect(OnToggleClick);
+        Row.InputBegan:Connect(OnToggleClick);
 
         if Toggle.Risky then
             Library:RemoveFromRegistry(ToggleLabel);
@@ -2584,7 +2588,7 @@ do
         end;
 
         Toggle:Display();
-        local Blank = Groupbox:AddBlank(Info.BlankSize or 2);
+        local Blank = Groupbox:AddBlank(Info.BlankSize or 5);
         Library:RegisterSearchItem(Info.Text, { Row, Blank }, Groupbox);
         Groupbox:Resize();
 
@@ -3804,6 +3808,8 @@ function Library:CreateWindow(...)
         ['UI Settings'] = '=';
     };
 
+    local TopPanelZ = 10;
+
     -- Each Tab becomes its own floating frosted-glass vertical panel!
     function Window:AddTab(Name)
         local Tab = {
@@ -3811,14 +3817,15 @@ function Library:CreateWindow(...)
             Tabboxes = {};
         };
 
+        TopPanelZ = TopPanelZ + 1;
         local Panel = Library:Create('Frame', {
             Name = 'Panel_' .. Name;
             BackgroundColor3 = Color3.new(1, 1, 1);
-            BackgroundTransparency = 0.14;
+            BackgroundTransparency = 0.06;
             BorderSizePixel = 0;
             ClipsDescendants = true;
             Size = UDim2.fromOffset(Config.PanelWidth, Config.PanelHeight);
-            ZIndex = 4;
+            ZIndex = TopPanelZ;
             Parent = PanelsStage;
         });
 
@@ -3848,6 +3855,15 @@ function Library:CreateWindow(...)
 
         Library:MakeDraggable(Panel, 40, function()
             PanelData.Dragged = true;
+            TopPanelZ = TopPanelZ + 1;
+            Panel.ZIndex = TopPanelZ;
+        end);
+
+        Panel.InputBegan:Connect(function(Input)
+            if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                TopPanelZ = TopPanelZ + 1;
+                Panel.ZIndex = TopPanelZ;
+            end;
         end);
 
         -- Panel Header (Right-click to smoothly roll up / unroll!)
@@ -3941,9 +3957,17 @@ function Library:CreateWindow(...)
         Library:AddToRegistry(PanelScroll, { ScrollBarImageColor3 = 'AccentColor' });
 
         local PanelListLayout = Library:Create('UIListLayout', {
-            Padding = UDim.new(0, 4);
+            Padding = UDim.new(0, 5);
             FillDirection = Enum.FillDirection.Vertical;
             SortOrder = Enum.SortOrder.LayoutOrder;
+            Parent = PanelScroll;
+        });
+
+        Library:Create('UIPadding', {
+            PaddingLeft = UDim.new(0, 3);
+            PaddingRight = UDim.new(0, 3);
+            PaddingTop = UDim.new(0, 2);
+            PaddingBottom = UDim.new(0, 4);
             Parent = PanelScroll;
         });
 
