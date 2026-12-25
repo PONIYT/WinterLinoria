@@ -249,7 +249,7 @@ function Library:AddGlassSheen(Parent, Radius, PhaseOffset)
     -- Crisp diagonal frosted-glass reflection beam + subtle top rim highlight
     local Sheen = Library:Create('Frame', {
         Name = 'GlassSheen';
-        BackgroundColor3 = Color3.fromRGB(235, 246, 255);
+        BackgroundColor3 = Color3.fromRGB(185, 232, 255);
         BackgroundTransparency = 0;
         BorderSizePixel = 0;
         Size = UDim2.new(1, 0, 1, 0);
@@ -260,17 +260,17 @@ function Library:AddGlassSheen(Parent, Radius, PhaseOffset)
 
     local SheenGrad = Library:Create('UIGradient', {
         Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 225, 255)),
-            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(220, 244, 255)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 210, 255)),
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 210, 255)),
+            ColorSequenceKeypoint.new(0.45, Color3.fromRGB(235, 248, 255)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(160, 225, 255)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 180, 255)),
         });
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 1),
             NumberSequenceKeypoint.new(0.32, 0.99),
-            NumberSequenceKeypoint.new(0.46, 0.82),
-            NumberSequenceKeypoint.new(0.50, 0.72),
-            NumberSequenceKeypoint.new(0.54, 0.84),
+            NumberSequenceKeypoint.new(0.46, 0.84),
+            NumberSequenceKeypoint.new(0.50, 0.75),
+            NumberSequenceKeypoint.new(0.54, 0.85),
             NumberSequenceKeypoint.new(0.68, 0.99),
             NumberSequenceKeypoint.new(1, 1),
         });
@@ -3600,10 +3600,10 @@ function Library:CreateWindow(...)
         Parent = ScreenGui;
     });
 
-    -- Subtle full-screen dark winter vignette when GUI is open
+    -- Very light vignette so the world stays vibrant under blur (never gray!)
     local Backdrop = Library:Create('Frame', {
-        BackgroundColor3 = Color3.fromRGB(6, 10, 18);
-        BackgroundTransparency = 0.62;
+        BackgroundColor3 = Color3.fromRGB(4, 8, 16);
+        BackgroundTransparency = 0.86;
         BorderSizePixel = 0;
         Size = UDim2.fromScale(1, 1);
         ZIndex = 1;
@@ -3655,14 +3655,16 @@ function Library:CreateWindow(...)
     local SnowTime = 0;
     local SheenAccum = 0;
     Library:GiveSignal(RenderStepped:Connect(function(Delta)
-        if not RootOverlay.Visible then
+        local MenuOpen = RootOverlay.Visible;
+        local WatermarkVisible = Library.Watermark and Library.Watermark.Visible;
+        if not MenuOpen and not WatermarkVisible then
             return;
         end;
 
         SnowTime = SnowTime + Delta;
 
-        -- Optimized Falling Snowflakes (cached locals, zero work when hidden)
-        if Library.SnowflakesEnabled then
+        -- Optimized Falling Snowflakes (only when menu is open)
+        if MenuOpen and Library.SnowflakesEnabled then
             local t = SnowTime * 1.1;
             for i = 1, #Snowflakes do
                 local Flake = Snowflakes[i];
@@ -3676,18 +3678,18 @@ function Library:CreateWindow(...)
             end;
         end;
 
-        -- Throttled 24Hz Animated Glass Sheen (silky smooth, ultra-low CPU)
+        -- Smoothly gliding 30Hz Glass Sheen across panels & watermark
         if Library.SheenEnabled then
             SheenAccum = SheenAccum + Delta;
-            if SheenAccum >= (1 / 24) then
+            if SheenAccum >= (1 / 30) then
                 SheenAccum = 0;
-                local st = SnowTime * 0.45;
+                local st = SnowTime * 0.95;
                 for i = 1, #Library.SheenGradients do
                     local Entry = Library.SheenGradients[i];
                     local Grad = Entry.Gradient;
                     if Grad and Grad.Parent then
-                        local Shift = MathSin(st + Entry.Phase) * 0.38;
-                        Grad.Offset = Vec2New(Shift, Shift * 0.6);
+                        local Shift = MathSin(st + Entry.Phase) * 0.72;
+                        Grad.Offset = Vec2New(Shift, Shift * 0.55);
                     end;
                 end;
             end;
@@ -3915,8 +3917,7 @@ function Library:CreateWindow(...)
 
         -- Panel Header (Right-click to smoothly roll up / unroll!)
         local Header = Library:Create('Frame', {
-            BackgroundColor3 = Color3.fromRGB(220, 238, 255);
-            BackgroundTransparency = 0.96;
+            BackgroundTransparency = 1;
             BorderSizePixel = 0;
             Size = UDim2.new(1, 0, 0, 40);
             ZIndex = 6;
@@ -4360,7 +4361,7 @@ function Library:CreateWindow(...)
             end;
 
             Library:Tween(StageScale, TWEEN_EXPO, { Scale = 1 });
-            Library:Tween(Backdrop, TWEEN_SMOOTH, { BackgroundTransparency = 0.62 });
+            Library:Tween(Backdrop, TWEEN_SMOOTH, { BackgroundTransparency = 0.86 });
 
             -- Staggered waterfall cascade pop-in for every panel!
             for i, PanelData in next, Window.PanelList do
