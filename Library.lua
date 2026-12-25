@@ -66,6 +66,7 @@ local Library = {
 
     SnowflakesEnabled = true;
     BlurEnabled = true;
+    BlurSize = 24;
     SheenEnabled = true;
     ArrayListEnabled = false;
 
@@ -678,7 +679,14 @@ function Library:SetBlurEnabled(State)
         end);
     elseif Library.IsOpen then
         BlurEffect.Enabled = true;
-        TweenService:Create(BlurEffect, TweenInfo.new(0.25), { Size = 14 }):Play();
+        TweenService:Create(BlurEffect, TweenInfo.new(0.25), { Size = Library.BlurSize or 24 }):Play();
+    end;
+end;
+
+function Library:SetBlurSize(Size)
+    Library.BlurSize = math.clamp(tonumber(Size) or 24, 0, 56);
+    if Library.BlurEnabled and Library.IsOpen then
+        Library:Tween(BlurEffect, TWEEN_SMOOTH, { Size = Library.BlurSize });
     end;
 end;
 
@@ -2800,32 +2808,50 @@ do
             Library:SafeCallback(Slider.Changed, Slider.Value);
         end;
 
-        SliderHitbox.InputBegan:Connect(function(Input)
+        local Dragging = false;
+
+        local function UpdateFromMouseX(MouseX)
+            local TrackWidth = SliderTrack.AbsoluteSize.X > 0 and SliderTrack.AbsoluteSize.X or Slider.MaxSize;
+            local nX = math.clamp(MouseX - SliderTrack.AbsolutePosition.X, 0, TrackWidth);
+
+            local nValue = Slider:GetValueFromXOffset(nX);
+            local OldValue = Slider.Value;
+            Slider.Value = nValue;
+
+            Slider:Display();
+
+            if nValue ~= OldValue then
+                Library:SafeCallback(Slider.Callback, Slider.Value);
+                Library:SafeCallback(Slider.Changed, Slider.Value);
+            end;
+        end;
+
+        local function StartDrag(Input)
             if Input.UserInputType == Enum.UserInputType.MouseButton1 and not Library:MouseIsOverOpenedFrame() then
-                TweenService:Create(Thumb, TweenInfo.new(0.12), { Size = UDim2.fromOffset(13, 13) }):Play();
+                Dragging = true;
+                Library:Tween(Thumb, TWEEN_FAST, { Size = UDim2.fromOffset(13, 13) });
+                UpdateFromMouseX(Input.Position.X);
+            end;
+        end;
 
-                while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do
-                    local TrackWidth = SliderTrack.AbsoluteSize.X > 0 and SliderTrack.AbsoluteSize.X or Slider.MaxSize;
-                    local nX = math.clamp(Mouse.X - SliderTrack.AbsolutePosition.X, 0, TrackWidth);
+        SliderHitbox.InputBegan:Connect(StartDrag);
+        SliderTrack.InputBegan:Connect(StartDrag);
+        Fill.InputBegan:Connect(StartDrag);
+        Thumb.InputBegan:Connect(StartDrag);
 
-                    local nValue = Slider:GetValueFromXOffset(nX);
-                    local OldValue = Slider.Value;
-                    Slider.Value = nValue;
+        Library:GiveSignal(InputService.InputChanged:Connect(function(Input)
+            if Dragging and Input.UserInputType == Enum.UserInputType.MouseMovement then
+                UpdateFromMouseX(Input.Position.X);
+            end;
+        end));
 
-                    Slider:Display();
-
-                    if nValue ~= OldValue then
-                        Library:SafeCallback(Slider.Callback, Slider.Value);
-                        Library:SafeCallback(Slider.Changed, Slider.Value);
-                    end;
-
-                    RenderStepped:Wait();
-                end;
-
-                TweenService:Create(Thumb, TweenInfo.new(0.12), { Size = UDim2.fromOffset(10, 10) }):Play();
+        Library:GiveSignal(InputService.InputEnded:Connect(function(Input)
+            if Dragging and Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                Dragging = false;
+                Library:Tween(Thumb, TWEEN_FAST, { Size = UDim2.fromOffset(10, 10) });
                 Library:AttemptSave();
             end;
-        end);
+        end));
 
         Slider:Display();
         local Blank = Groupbox:AddBlank(Info.BlankSize or 4);
@@ -3600,12 +3626,13 @@ function Library:CreateWindow(...)
         Parent = ScreenGui;
     });
 
-    -- Very light vignette so the world stays vibrant under blur (never gray!)
+    -- Seamless full-screen frosted dark vignette (extends past topbar inset without breaking Mouse.Y!)
     local Backdrop = Library:Create('Frame', {
-        BackgroundColor3 = Color3.fromRGB(4, 8, 16);
-        BackgroundTransparency = 0.86;
+        BackgroundColor3 = Color3.fromRGB(5, 9, 18);
+        BackgroundTransparency = 0.78;
         BorderSizePixel = 0;
-        Size = UDim2.fromScale(1, 1);
+        Position = UDim2.new(0, 0, 0, -64);
+        Size = UDim2.new(1, 0, 1, 128);
         ZIndex = 1;
         Parent = RootOverlay;
     });
@@ -4357,11 +4384,11 @@ function Library:CreateWindow(...)
 
             if Library.BlurEnabled then
                 BlurEffect.Enabled = true;
-                Library:Tween(BlurEffect, TWEEN_EXPO, { Size = 14 });
+                Library:Tween(BlurEffect, TWEEN_EXPO, { Size = Library.BlurSize or 24 });
             end;
 
             Library:Tween(StageScale, TWEEN_EXPO, { Scale = 1 });
-            Library:Tween(Backdrop, TWEEN_SMOOTH, { BackgroundTransparency = 0.86 });
+            Library:Tween(Backdrop, TWEEN_SMOOTH, { BackgroundTransparency = 0.78 });
 
             -- Staggered waterfall cascade pop-in for every panel!
             for i, PanelData in next, Window.PanelList do
@@ -4562,7 +4589,7 @@ function Library:CreateWindow(...)
         -- Animate Intro Sequence
         if Library.BlurEnabled then
             BlurEffect.Enabled = true;
-            Library:Tween(BlurEffect, TWEEN_EXPO, { Size = 16 });
+            Library:Tween(BlurEffect, TWEEN_EXPO, { Size = Library.BlurSize or 24 });
         end;
 
         Library:Tween(IntroBackdrop, TWEEN_SMOOTH, { BackgroundTransparency = 0.55 });
