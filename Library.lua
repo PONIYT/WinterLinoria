@@ -2263,16 +2263,27 @@ do
         local Container = Groupbox.Container;
 
         local Row = Library:Create('Frame', {
-            BackgroundColor3 = Color3.new(1, 1, 1);
-            BackgroundTransparency = Toggle.Value and 0.88 or 1;
+            BackgroundColor3 = Library.MainColor;
+            BackgroundTransparency = Toggle.Value and 0.92 or 0.72;
             BorderSizePixel = 0;
             Size = UDim2.new(1, 0, 0, 27);
             ZIndex = 5;
             Parent = Container;
         });
         Library:AddCorner(Row, 8);
-        Library:AddAccentGradient(Row, 0);
-        local RowStroke = Library:AddStroke(Row, 'AccentColor', 1, Toggle.Value and 0.65 or 1);
+        Library:AddToRegistry(Row, { BackgroundColor3 = 'MainColor' });
+        local RowStroke = Library:AddStroke(Row, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.55 or 0.72);
+
+        local ActiveBg = Library:Create('Frame', {
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BackgroundTransparency = Toggle.Value and 0.85 or 1;
+            BorderSizePixel = 0;
+            Size = UDim2.new(1, 0, 1, 0);
+            ZIndex = 5;
+            Parent = Row;
+        });
+        Library:AddCorner(ActiveBg, 8);
+        Library:AddAccentGradient(ActiveBg, 0);
 
         local ToggleLabel = Library:CreateLabel({
             Size = UDim2.new(1, -54, 1, 0);
@@ -2304,10 +2315,10 @@ do
             Parent = RightHolder;
         });
 
-        -- Sleek mini pill switch (appears cleanly when toggled ON, just like the reference!)
+        -- Always-visible sleek pill switch (frosted dark when OFF, icy gradient when ON)
         local SwitchTrack = Library:Create('Frame', {
-            BackgroundColor3 = Color3.new(1, 1, 1);
-            BackgroundTransparency = Toggle.Value and 0.15 or 1;
+            BackgroundColor3 = Library.BackgroundColor;
+            BackgroundTransparency = 0.25;
             BorderSizePixel = 0;
             Size = UDim2.new(0, 28, 0, 15);
             LayoutOrder = 999;
@@ -2315,12 +2326,24 @@ do
             Parent = RightHolder;
         });
         Library:AddCorner(SwitchTrack, 8);
-        Library:AddAccentGradient(SwitchTrack, 0);
+        Library:AddToRegistry(SwitchTrack, { BackgroundColor3 = 'BackgroundColor' });
+        local SwitchStroke = Library:AddStroke(SwitchTrack, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.25 or 0.45);
+
+        local SwitchFill = Library:Create('Frame', {
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BackgroundTransparency = Toggle.Value and 0.10 or 1;
+            BorderSizePixel = 0;
+            Size = UDim2.new(1, 0, 1, 0);
+            ZIndex = 8;
+            Parent = SwitchTrack;
+        });
+        Library:AddCorner(SwitchFill, 8);
+        Library:AddAccentGradient(SwitchFill, 0);
 
         local SwitchKnob = Library:Create('Frame', {
             AnchorPoint = Vector2.new(0, 0.5);
-            BackgroundColor3 = Color3.fromRGB(246, 252, 255);
-            BackgroundTransparency = Toggle.Value and 0 or 1;
+            BackgroundColor3 = Toggle.Value and Color3.fromRGB(248, 252, 255) or Color3.fromRGB(165, 182, 205);
+            BackgroundTransparency = Toggle.Value and 0 or 0.15;
             BorderSizePixel = 0;
             Position = Toggle.Value and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
             Size = UDim2.fromOffset(11, 11);
@@ -2342,20 +2365,37 @@ do
             local Active = Toggle.Value;
 
             Library:Tween(Row, TWEEN_SMOOTH, {
-                BackgroundTransparency = Active and 0.86 or (IsHovered and 0.93 or 1);
+                BackgroundTransparency = Active and 0.92 or (IsHovered and 0.58 or 0.72);
+            });
+
+            Library:Tween(ActiveBg, TWEEN_SMOOTH, {
+                BackgroundTransparency = Active and 0.85 or 1;
             });
 
             Library:Tween(RowStroke, TWEEN_SMOOTH, {
-                Transparency = Active and 0.65 or 1;
+                Color = Active and Library.AccentColor or Library.OutlineColor;
+                Transparency = Active and 0.55 or (IsHovered and 0.52 or 0.72);
+            });
+            if Library.RegistryMap[RowStroke] then
+                Library.RegistryMap[RowStroke].Properties.Color = Active and 'AccentColor' or 'OutlineColor';
+            end;
+
+            Library:Tween(SwitchFill, TWEEN_SMOOTH, {
+                BackgroundTransparency = Active and 0.10 or 1;
             });
 
-            Library:Tween(SwitchTrack, TWEEN_SMOOTH, {
-                BackgroundTransparency = Active and 0.12 or 1;
+            Library:Tween(SwitchStroke, TWEEN_SMOOTH, {
+                Color = Active and Library.AccentColor or Library.OutlineColor;
+                Transparency = Active and 0.25 or 0.45;
             });
+            if Library.RegistryMap[SwitchStroke] then
+                Library.RegistryMap[SwitchStroke].Properties.Color = Active and 'AccentColor' or 'OutlineColor';
+            end;
 
             -- Liquid spring switch slide with subtle stretch
             Library:Tween(SwitchKnob, TWEEN_SPRING, {
-                BackgroundTransparency = Active and 0 or 1;
+                BackgroundColor3 = Active and Color3.fromRGB(248, 252, 255) or Color3.fromRGB(165, 182, 205);
+                BackgroundTransparency = Active and 0 or 0.15;
                 Position = Active and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
                 Size = UDim2.fromOffset(14, 10);
             });
@@ -2379,7 +2419,8 @@ do
             IsHovered = true;
             Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 11, 0, 0) });
             if not Toggle.Value then
-                Library:Tween(Row, TWEEN_FAST, { BackgroundTransparency = 0.93 });
+                Library:Tween(Row, TWEEN_FAST, { BackgroundTransparency = 0.58 });
+                Library:Tween(RowStroke, TWEEN_FAST, { Transparency = 0.52 });
                 if not Toggle.Risky then
                     Library:Tween(ToggleLabel, TWEEN_FAST, { TextColor3 = Library.FontColor });
                 end;
@@ -2390,7 +2431,8 @@ do
             IsHovered = false;
             Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 8, 0, 0) });
             if not Toggle.Value then
-                Library:Tween(Row, TWEEN_SMOOTH, { BackgroundTransparency = 1 });
+                Library:Tween(Row, TWEEN_SMOOTH, { BackgroundTransparency = 0.72 });
+                Library:Tween(RowStroke, TWEEN_SMOOTH, { Transparency = 0.72 });
                 if not Toggle.Risky then
                     Library:Tween(ToggleLabel, TWEEN_SMOOTH, { TextColor3 = Library.SubFontColor });
                 end;
