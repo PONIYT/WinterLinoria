@@ -2264,30 +2264,44 @@ do
 
         local Row = Library:Create('Frame', {
             BackgroundColor3 = Library.MainColor;
-            BackgroundTransparency = Toggle.Value and 0.92 or 0.58;
+            BackgroundTransparency = Toggle.Value and 0.90 or 0.74;
             BorderSizePixel = 0;
-            Size = UDim2.new(1, 0, 0, 27);
+            Size = UDim2.new(1, 0, 0, 28);
             ZIndex = 5;
             Parent = Container;
         });
-        Library:AddCorner(Row, 6);
+        Library:AddCorner(Row, 7);
         Library:AddToRegistry(Row, { BackgroundColor3 = 'MainColor' });
-        local RowStroke = Library:AddStroke(Row, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.55 or 0.72);
+        local RowStroke = Library:AddStroke(Row, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.42 or 0.76);
 
         local ActiveBg = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(1, 1, 1);
-            BackgroundTransparency = Toggle.Value and 0.85 or 1;
+            BackgroundTransparency = Toggle.Value and 0.82 or 1;
             BorderSizePixel = 0;
             Size = UDim2.new(1, 0, 1, 0);
             ZIndex = 5;
             Parent = Row;
         });
-        Library:AddCorner(ActiveBg, 6);
+        Library:AddCorner(ActiveBg, 7);
         Library:AddAccentGradient(ActiveBg, 0);
 
+        -- Sleek glowing left accent bar when active
+        local ActiveBar = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(0, 0.5);
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BackgroundTransparency = Toggle.Value and 0.1 or 1;
+            BorderSizePixel = 0;
+            Position = UDim2.new(0, 3, 0.5, 0);
+            Size = Toggle.Value and UDim2.fromOffset(2, 14) or UDim2.fromOffset(2, 0);
+            ZIndex = 7;
+            Parent = Row;
+        });
+        Library:AddCorner(ActiveBar, 2);
+        Library:AddAccentGradient(ActiveBar, 90);
+
         local ToggleLabel = Library:CreateLabel({
-            Size = UDim2.new(1, -54, 1, 0);
-            Position = UDim2.new(0, 8, 0, 0);
+            Size = UDim2.new(1, -56, 1, 0);
+            Position = UDim2.new(0, Toggle.Value and 11 or 9, 0, 0);
             TextSize = 12;
             Font = Toggle.Value and Library.TitleFont or Library.Font;
             TextColor3 = Toggle.Value and Library.FontColor or Library.SubFontColor;
@@ -2301,7 +2315,7 @@ do
         local RightHolder = Library:Create('Frame', {
             BackgroundTransparency = 1;
             Position = UDim2.new(0, 0, 0, 0);
-            Size = UDim2.new(1, -6, 1, 0);
+            Size = UDim2.new(1, -7, 1, 0);
             ZIndex = 8;
             Parent = Row;
         });
@@ -2315,49 +2329,42 @@ do
             Parent = RightHolder;
         });
 
-        -- Always-visible sleek pill switch (frosted dark when OFF, icy gradient when ON)
+        -- Always-visible sleek pill switch (frosted recessed track when OFF, icy gradient when ON)
         local SwitchTrack = Library:Create('Frame', {
             BackgroundColor3 = Library.BackgroundColor;
-            BackgroundTransparency = 0.15;
+            BackgroundTransparency = 0.18;
             BorderSizePixel = 0;
-            Size = UDim2.new(0, 28, 0, 15);
+            Size = UDim2.new(0, 26, 0, 14);
             LayoutOrder = 999;
             ZIndex = 8;
             Parent = RightHolder;
         });
-        Library:AddCorner(SwitchTrack, 8);
+        Library:AddCorner(SwitchTrack, 7);
         Library:AddToRegistry(SwitchTrack, { BackgroundColor3 = 'BackgroundColor' });
-        local SwitchStroke = Library:AddStroke(SwitchTrack, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.2 or 0.3);
+        local SwitchStroke = Library:AddStroke(SwitchTrack, Toggle.Value and 'AccentColor' or 'OutlineColor', 1, Toggle.Value and 0.2 or 0.42);
 
         local SwitchFill = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(1, 1, 1);
-            BackgroundTransparency = Toggle.Value and 0.08 or 1;
+            BackgroundTransparency = Toggle.Value and 0.06 or 1;
             BorderSizePixel = 0;
             Size = UDim2.new(1, 0, 1, 0);
             ZIndex = 8;
             Parent = SwitchTrack;
         });
-        Library:AddCorner(SwitchFill, 8);
+        Library:AddCorner(SwitchFill, 7);
         Library:AddAccentGradient(SwitchFill, 0);
 
         local SwitchKnob = Library:Create('Frame', {
             AnchorPoint = Vector2.new(0, 0.5);
-            BackgroundColor3 = Toggle.Value and Color3.fromRGB(248, 252, 255) or Color3.fromRGB(185, 202, 224);
+            BackgroundColor3 = Toggle.Value and Color3.fromRGB(250, 253, 255) or Color3.fromRGB(178, 196, 218);
             BackgroundTransparency = 0;
             BorderSizePixel = 0;
-            Position = Toggle.Value and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
-            Size = UDim2.fromOffset(11, 11);
+            Position = Toggle.Value and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
+            Size = UDim2.fromOffset(10, 10);
             ZIndex = 9;
             Parent = SwitchTrack;
         });
-        Library:AddCorner(SwitchKnob, 6);
-
-        local ClickRegion = Library:Create('Frame', {
-            BackgroundTransparency = 1;
-            Size = UDim2.new(1, 0, 1, 0);
-            ZIndex = 6;
-            Parent = Row;
-        });
+        Library:AddCorner(SwitchKnob, 5);
 
         local IsHovered = false;
 
@@ -2365,47 +2372,51 @@ do
             local Active = Toggle.Value;
 
             Library:Tween(Row, TWEEN_SMOOTH, {
-                BackgroundTransparency = Active and 0.92 or (IsHovered and 0.42 or 0.55);
+                BackgroundTransparency = Active and 0.90 or (IsHovered and 0.56 or 0.74);
             });
 
             Library:Tween(ActiveBg, TWEEN_SMOOTH, {
-                BackgroundTransparency = Active and 0.84 or 1;
+                BackgroundTransparency = Active and 0.82 or 1;
+            });
+
+            Library:Tween(ActiveBar, TWEEN_SPRING, {
+                BackgroundTransparency = Active and 0.08 or 1;
+                Size = Active and UDim2.fromOffset(2, 14) or UDim2.fromOffset(2, 0);
             });
 
             Library:Tween(RowStroke, TWEEN_SMOOTH, {
                 Color = Active and Library.AccentColor or Library.OutlineColor;
-                Transparency = Active and 0.45 or (IsHovered and 0.35 or 0.55);
+                Transparency = Active and 0.42 or (IsHovered and 0.52 or 0.76);
             });
             if Library.RegistryMap[RowStroke] then
                 Library.RegistryMap[RowStroke].Properties.Color = Active and 'AccentColor' or 'OutlineColor';
             end;
 
             Library:Tween(SwitchFill, TWEEN_SMOOTH, {
-                BackgroundTransparency = Active and 0.08 or 1;
+                BackgroundTransparency = Active and 0.06 or 1;
             });
 
             Library:Tween(SwitchStroke, TWEEN_SMOOTH, {
                 Color = Active and Library.AccentColor or Library.OutlineColor;
-                Transparency = Active and 0.2 or 0.3;
+                Transparency = Active and 0.2 or 0.42;
             });
             if Library.RegistryMap[SwitchStroke] then
                 Library.RegistryMap[SwitchStroke].Properties.Color = Active and 'AccentColor' or 'OutlineColor';
             end;
 
-            -- Liquid spring switch slide (never cancelled mid-flight!)
             Library:Tween(SwitchKnob, TWEEN_SPRING, {
-                BackgroundColor3 = Active and Color3.fromRGB(248, 252, 255) or Color3.fromRGB(185, 202, 224);
+                BackgroundColor3 = Active and Color3.fromRGB(250, 253, 255) or Color3.fromRGB(178, 196, 218);
                 BackgroundTransparency = 0;
-                Position = Active and UDim2.new(1, -13, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
+                Position = Active and UDim2.new(1, -12, 0.5, 0) or UDim2.new(0, 2, 0.5, 0);
             });
 
             ToggleLabel.Font = Active and Library.TitleFont or Library.Font;
-            if not Toggle.Risky then
-                local TargetColor = Active and Library.FontColor or (IsHovered and Library.FontColor or Library.SubFontColor);
-                Library:Tween(ToggleLabel, TWEEN_SMOOTH, { TextColor3 = TargetColor });
-                if Library.RegistryMap[ToggleLabel] then
-                    Library.RegistryMap[ToggleLabel].Properties.TextColor3 = Active and 'FontColor' or 'SubFontColor';
-                end;
+            Library:Tween(ToggleLabel, TWEEN_SMOOTH, {
+                Position = UDim2.new(0, (Active or IsHovered) and 11 or 9, 0, 0);
+                TextColor3 = (not Toggle.Risky) and (Active and Library.FontColor or (IsHovered and Library.FontColor or Library.SubFontColor)) or Library.RiskColor;
+            });
+            if not Toggle.Risky and Library.RegistryMap[ToggleLabel] then
+                Library.RegistryMap[ToggleLabel].Properties.TextColor3 = Active and 'FontColor' or 'SubFontColor';
             end;
         end;
 
@@ -2413,8 +2424,8 @@ do
             IsHovered = true;
             Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 11, 0, 0) });
             if not Toggle.Value then
-                Library:Tween(Row, TWEEN_FAST, { BackgroundTransparency = 0.42 });
-                Library:Tween(RowStroke, TWEEN_FAST, { Transparency = 0.35 });
+                Library:Tween(Row, TWEEN_FAST, { BackgroundTransparency = 0.56 });
+                Library:Tween(RowStroke, TWEEN_FAST, { Transparency = 0.52 });
                 if not Toggle.Risky then
                     Library:Tween(ToggleLabel, TWEEN_FAST, { TextColor3 = Library.FontColor });
                 end;
@@ -2423,10 +2434,10 @@ do
 
         Row.MouseLeave:Connect(function()
             IsHovered = false;
-            Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 8, 0, 0) });
             if not Toggle.Value then
-                Library:Tween(Row, TWEEN_SMOOTH, { BackgroundTransparency = 0.55 });
-                Library:Tween(RowStroke, TWEEN_SMOOTH, { Transparency = 0.55 });
+                Library:Tween(ToggleLabel, TWEEN_SMOOTH, { Position = UDim2.new(0, 9, 0, 0) });
+                Library:Tween(Row, TWEEN_SMOOTH, { BackgroundTransparency = 0.74 });
+                Library:Tween(RowStroke, TWEEN_SMOOTH, { Transparency = 0.76 });
                 if not Toggle.Risky then
                     Library:Tween(ToggleLabel, TWEEN_SMOOTH, { TextColor3 = Library.SubFontColor });
                 end;
@@ -2462,6 +2473,9 @@ do
             Library:SafeCallback(Toggle.Callback, Toggle.Value);
             Library:SafeCallback(Toggle.Changed, Toggle.Value);
             Library:UpdateDependencyBoxes();
+            if Groupbox._UpdateBadge then
+                Groupbox._UpdateBadge();
+            end;
             if Library.ArrayListEnabled then
                 Library:UpdateArrayList();
             end;
@@ -2580,6 +2594,8 @@ do
         end;
 
         Row.InputBegan:Connect(OnToggleClick);
+        SwitchTrack.InputBegan:Connect(OnToggleClick);
+        SwitchKnob.InputBegan:Connect(OnToggleClick);
 
         if Toggle.Risky then
             Library:RemoveFromRegistry(ToggleLabel);
@@ -2598,6 +2614,10 @@ do
         setmetatable(Toggle, BaseAddons);
 
         Toggles[Idx] = Toggle;
+
+        if Groupbox._RegisterToggle then
+            Groupbox._RegisterToggle(Toggle);
+        end;
 
         Library:UpdateDependencyBoxes();
 
@@ -3586,12 +3606,12 @@ function Library:CreateWindow(...)
     local FromScale = UDim2.fromScale;
     local Vec2New = Vector2.new;
 
-    for _ = 1, 28 do
+    for _ = 1, 22 do
         local Size = MathRandom(2, 4);
         local Flake = Library:Create('Frame', {
             Name = 'Snowflake';
             BackgroundColor3 = Color3.fromRGB(220, 240, 255);
-            BackgroundTransparency = MathRandom(55, 82) / 100;
+            BackgroundTransparency = MathRandom(58, 84) / 100;
             BorderSizePixel = 0;
             Size = UDim2.fromOffset(Size, Size);
             Position = FromScale(MathRandom(), MathRandom());
@@ -3604,9 +3624,9 @@ function Library:CreateWindow(...)
             Frame = Flake;
             X = MathRandom();
             Y = MathRandom();
-            Speed = MathRandom(14, 34) / 1000;
+            Speed = MathRandom(14, 32) / 1000;
             DriftPhase = MathRandom() * math.pi * 2;
-            DriftAmp = MathRandom(6, 16) / 1000;
+            DriftAmp = MathRandom(6, 15) / 1000;
         });
     end;
 
@@ -3634,10 +3654,10 @@ function Library:CreateWindow(...)
             end;
         end;
 
-        -- Throttled 30Hz Animated Glass Sheen (silky smooth, minimal property writes)
+        -- Throttled 24Hz Animated Glass Sheen (silky smooth, ultra-low CPU)
         if Library.SheenEnabled then
             SheenAccum = SheenAccum + Delta;
-            if SheenAccum >= (1 / 30) then
+            if SheenAccum >= (1 / 24) then
                 SheenAccum = 0;
                 local st = SnowTime * 0.45;
                 for i = 1, #Library.SheenGradients do
@@ -3667,15 +3687,15 @@ function Library:CreateWindow(...)
         Parent = PanelsStage;
     });
 
-    -- Bottom-Center Floating Glass Search Bar (with live match badge & clear button!)
+    -- Bottom-Center Floating Glass Search Bar (smooth focus expand + match badge!)
     local SearchOuter = Library:Create('Frame', {
         AnchorPoint = Vector2.new(0.5, 0);
         BackgroundColor3 = Color3.new(1, 1, 1);
-        BackgroundTransparency = 0.14;
+        BackgroundTransparency = 0.12;
         BorderSizePixel = 0;
         ClipsDescendants = true;
-        Position = UDim2.new(0.5, 0, 0.5, (Config.PanelHeight / 2) + 18);
-        Size = UDim2.fromOffset(240, 34);
+        Position = UDim2.new(0.5, 0, 0.5, (Config.PanelHeight / 2) + 22);
+        Size = UDim2.fromOffset(248, 34);
         ZIndex = 10;
         Parent = PanelsStage;
     });
@@ -3745,11 +3765,15 @@ function Library:CreateWindow(...)
     end);
 
     SearchBox.Focused:Connect(function()
-        TweenService:Create(SearchStroke, TweenInfo.new(0.16), { Color = Library.AccentColor, Transparency = 0.1 }):Play();
+        Library:Tween(SearchStroke, TWEEN_FAST, { Color = Library.AccentColor, Transparency = 0.1 });
+        Library:Tween(SearchOuter, TWEEN_EXPO, { Size = UDim2.fromOffset(286, 34) });
     end);
 
     SearchBox.FocusLost:Connect(function()
-        TweenService:Create(SearchStroke, TweenInfo.new(0.16), { Color = Library.OutlineColor, Transparency = 0.42 }):Play();
+        Library:Tween(SearchStroke, TWEEN_SMOOTH, { Color = Library.OutlineColor, Transparency = 0.42 });
+        if SearchBox.Text == '' then
+            Library:Tween(SearchOuter, TWEEN_EXPO, { Size = UDim2.fromOffset(248, 34) });
+        end;
     end);
 
     SearchBox:GetPropertyChangedSignal('Text'):Connect(function()
@@ -3868,7 +3892,9 @@ function Library:CreateWindow(...)
 
         -- Panel Header (Right-click to smoothly roll up / unroll!)
         local Header = Library:Create('Frame', {
-            BackgroundTransparency = 1;
+            BackgroundColor3 = Color3.fromRGB(220, 238, 255);
+            BackgroundTransparency = 0.96;
+            BorderSizePixel = 0;
             Size = UDim2.new(1, 0, 0, 40);
             ZIndex = 6;
             Parent = Panel;
@@ -3878,15 +3904,15 @@ function Library:CreateWindow(...)
             if Input.UserInputType == Enum.UserInputType.MouseButton2 then
                 PanelData.Collapsed = not PanelData.Collapsed;
                 local TargetHeight = PanelData.Collapsed and 40 or Config.PanelHeight;
-                TweenService:Create(Panel, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                Library:Tween(Panel, TWEEN_EXPO, {
                     Size = UDim2.fromOffset(Config.PanelWidth, TargetHeight);
-                }):Play();
+                });
             end;
         end);
 
         Library:CreateLabel({
             Position = UDim2.new(0, 14, 0, 0);
-            Size = UDim2.new(1, -42, 1, 0);
+            Size = UDim2.new(1, -68, 1, 0);
             Font = Library.TitleFont;
             TextSize = 14;
             Text = Name;
@@ -3895,10 +3921,48 @@ function Library:CreateWindow(...)
             Parent = Header;
         });
 
+        -- Live active module counter pill in panel header
+        local PanelToggles = {};
+        local CountBadge = Library:Create('Frame', {
+            AnchorPoint = Vector2.new(1, 0.5);
+            BackgroundColor3 = Color3.new(1, 1, 1);
+            BackgroundTransparency = 0.86;
+            BorderSizePixel = 0;
+            Position = UDim2.new(1, -34, 0.5, 0);
+            Size = UDim2.fromOffset(20, 16);
+            Visible = false;
+            ZIndex = 7;
+            Parent = Header;
+        });
+        Library:AddCorner(CountBadge, 8);
+        Library:AddAccentGradient(CountBadge, 0);
+
+        local CountLabel = Library:CreateLabel({
+            Size = UDim2.fromScale(1, 1);
+            Font = Library.TitleFont;
+            TextSize = 10;
+            TextColor3 = Library.AccentColor;
+            Text = '0';
+            ZIndex = 8;
+            Parent = CountBadge;
+        });
+        Library.RegistryMap[CountLabel].Properties.TextColor3 = 'AccentColor';
+
+        local function UpdatePanelBadge()
+            local ActiveCount = 0;
+            for i = 1, #PanelToggles do
+                if PanelToggles[i].Value then
+                    ActiveCount = ActiveCount + 1;
+                end;
+            end;
+            CountBadge.Visible = ActiveCount > 0;
+            CountLabel.Text = tostring(ActiveCount);
+        end;
+
         local Glyph = CategoryGlyphs[Name] or '•';
         local GlyphLabel = Library:CreateLabel({
-            Position = UDim2.new(1, -30, 0, 0);
-            Size = UDim2.new(0, 18, 1, 0);
+            Position = UDim2.new(1, -28, 0, 0);
+            Size = UDim2.new(0, 16, 1, 0);
             Font = Library.TitleFont;
             TextSize = 13;
             TextColor3 = Library.AccentColor;
@@ -4029,16 +4093,29 @@ function Library:CreateWindow(...)
                 Parent = Container;
             });
 
+            local ResizeQueued = false;
             function Groupbox:Resize()
-                local Size = 0;
+                if ResizeQueued then return end;
+                ResizeQueued = true;
+                task.defer(function()
+                    ResizeQueued = false;
+                    if not SectionOuter or not SectionOuter.Parent then return end;
+                    local Size = 0;
 
-                for _, Element in next, Groupbox.Container:GetChildren() do
-                    if (not Element:IsA('UIListLayout')) and Element.Visible then
-                        Size = Size + Element.Size.Y.Offset;
+                    for _, Element in next, Groupbox.Container:GetChildren() do
+                        if (not Element:IsA('UIListLayout')) and Element.Visible then
+                            Size = Size + Element.Size.Y.Offset;
+                        end;
                     end;
-                end;
 
-                SectionOuter.Size = UDim2.new(1, 0, 0, TopOffset + Size + 4);
+                    SectionOuter.Size = UDim2.new(1, 0, 0, TopOffset + Size + 4);
+                end);
+            end;
+
+            Groupbox._UpdateBadge = UpdatePanelBadge;
+            Groupbox._RegisterToggle = function(Tgl)
+                table.insert(PanelToggles, Tgl);
+                UpdatePanelBadge();
             end;
 
             Groupbox.Container = Container;
